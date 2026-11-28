@@ -6,7 +6,7 @@ import { PRO_LIMITS } from "../config";
 import { goalColorForType, goalIconForType } from "../lib/goals";
 import { money } from "../lib/money";
 import { monthKey } from "../lib/dates";
-import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId, validInterestRate } from "../state/normalize";
+import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId, userInterestRate, validInterestRate } from "../state/normalize";
 
 const EDITOR_NOUN = { account: "account", transaction: "cash flow item", goal: "goal" };
 
@@ -149,7 +149,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
     subtype:item.subtype || inferAccountSubtype(item),
     balance:item.balance || "",
     previous:item.previous || "",
-    interestRate:validInterestRate(item.interestRate) ? String(item.interestRate) : "",
+    interestRate:userInterestRate(item) !== null ? String(userInterestRate(item)) : "",
     type:item.type || "expense",
     amount:item.amount || "",
     date:item.date ? item.date.slice(0,10) : new Date().toISOString().slice(0,10),
@@ -198,7 +198,10 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
         previous:Number(item.previous || 0),
         // Debts only. Blank (or an asset) clears it: undefined is dropped
         // when the state is saved, so the account falls back to a typical rate.
-        interestRate:form.kind === "debt" && validInterestRate(form.interestRate) ? Math.round(Number(form.interestRate) * 100) / 100 : undefined
+        interestRate:form.kind === "debt" && validInterestRate(form.interestRate) ? Math.round(Number(form.interestRate) * 100) / 100 : undefined,
+        // Marks the rate as the user's own choice, so a typed 0 means "no
+        // interest" rather than an old default.
+        interestRateSet:form.kind === "debt" && validInterestRate(form.interestRate) ? true : undefined
       };
       const isNew = !item.id;
       const accounts = item.id ? state.accounts.map(a => a.id === item.id ? { ...a, ...acct } : a) : [...state.accounts, acct];
