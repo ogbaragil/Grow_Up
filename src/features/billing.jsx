@@ -1,10 +1,12 @@
 import React, { useState } from "react";
+import { useScrollLock } from "../hooks/useScrollLock";
 import { X } from "lucide-react";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../supabaseClient";
 import { PRO_FEATURES, PRO_LIMITS, STRIPE_PRICES } from "../config";
 import { isNativeIOS, purchasePro, restorePurchases } from "../lib/iap";
 
 export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscription }) {
+  useScrollLock(true);
   const [plan, setPlan] = useState("annual");
   const [loading, setLoading] = useState(false);
 
@@ -107,7 +109,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
   return (
     <div className="upgrade-backdrop" onClick={onClose}>
       <div className="upgrade-sheet" onClick={e => e.stopPropagation()}>
-        <button className="upgrade-close" onClick={onClose}><X size={20}/></button>
+        <button className="upgrade-close" onClick={onClose} aria-label="Close"><X size={20}/></button>
 
         <div className="upgrade-hero">
           <div className="upgrade-pro-badge">✦ GROW UP PRO</div>

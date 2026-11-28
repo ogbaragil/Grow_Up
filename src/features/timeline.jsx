@@ -1,4 +1,5 @@
 import { historyRows } from "../lib/history";
+import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useMemo, useState } from "react";
 import { Menu, ChevronRight, X, ArrowLeft } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
@@ -8,7 +9,7 @@ import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMo
 import { buildWealthTimelineItems, computeTotals, getProfileMonthlyExpenses, latestDashboardState, timelineScenarioSummary } from "../lib/insights";
 import { money, signedMoney } from "../lib/money";
 
-export function WealthTimelineBriefCard({ state, openTimeline }) {
+export function WealthTimelineBriefCard({ state, openTimeline, isPro = true }) {
   const items = useMemo(() => buildWealthTimelineItems(state, "balanced"), [state]);
   const summary = useMemo(() => timelineScenarioSummary(state, "balanced"), [state]);
   const next = summary.next;
@@ -16,7 +17,7 @@ export function WealthTimelineBriefCard({ state, openTimeline }) {
   return (
     <section className="wealth-timeline-brief-card" onClick={openTimeline}>
       <div className="timeline-brief-copy">
-        <p>Wealth Timeline</p>
+        <p>Wealth Timeline{!isPro && <span className="pro-tag">PRO</span>}</p>
         <h2>{next ? next.title : "Build your path"}</h2>
         <span>{next ? `${next.label} · ${next.detail}` : "Add goals to project future milestones."}</span>
       </div>
@@ -292,6 +293,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
 }
 
 export function TimelineDrawerShell({ children, title, icon, tone, onClose }) {
+  useScrollLock(true);
   return (
     <div className="tl-drawer-backdrop" onClick={onClose}>
       <div className={`tl-drawer ${tone}`} onClick={e => e.stopPropagation()}>

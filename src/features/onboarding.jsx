@@ -34,6 +34,18 @@ const CURRENCY_FLAGS = {
 
 const num = (v) => Math.max(0, Number(v) || 0);
 
+// Day-of-month pickers for payday and bills. Unknown days are saved with
+// dateUnknown so the app doesn't invent "due today" for them.
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const ordinal = (n) => { const s = ["th","st","nd","rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+function anchorDate(day) {
+  const d = Number(day);
+  const now = new Date();
+  if (!d) return { date: now.toISOString(), dateUnknown: true };
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return { date: new Date(now.getFullYear(), now.getMonth(), Math.min(d, last), 12).toISOString(), dateUnknown: false };
+}
+
 const GOAL_ICONS = { debt: Zap, savings: ShieldCheck, house: House, invest: TrendingUp, fire: Flame };
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const BIRTH_YEARS = (() => {
@@ -67,6 +79,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     birth: state.profile?.birth || "",
     retirementAge: state.profile?.retirementAge || 65,
     income: state.profile?.income || "",
+    payday: "",
     currency: state.currency || "USD",
     expenses: state.profile?.expenses?.length ? state.profile.expenses : [],
     primaryGoal: state.profile?.primaryGoal || null,
@@ -120,7 +133,6 @@ export function OnboardingWizard({ state, setState, onComplete }) {
   }, [profile]);
 
   const finish = () => {
-    const now = new Date().toISOString();
     const cur = profile.currency || "USD";
 
     // ── Starter accounts from balances ──
@@ -147,14 +159,14 @@ export function OnboardingWizard({ state, setState, onComplete }) {
       ...(num(profile.income) > 0 ? [{
         id: safeId(), type: "income", name: "Salary", icon: "💵",
         amount: num(profile.income), frequency: "monthly", recurring: true,
-        date: now, endsOn: null
+        ...anchorDate(profile.payday), endsOn: null
       }] : []),
       ...profile.expenses
         .filter(e => e.name && num(e.amount) > 0)
         .map(e => ({
           id: safeId(), type: "expense", name: e.name, icon: e.icon || "💳",
           amount: num(e.amount), frequency: "monthly", recurring: true,
-          date: now, endsOn: null
+          ...anchorDate(e.day), endsOn: null
         }))
     ];
 
@@ -184,7 +196,11 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     } else if (profile.primaryGoal === "savings") {
       const target = num(profile.goalTarget) > 0
         ? num(profile.goalTarget)
-        : derived.monthlyExpenses > 0 ? Math.round(derived.monthlyExpenses * 3) : 0;
+        : derived.monthlyExpenses > 0
+          // Three months is the usual first target. If savings already cover
+          // that, aim for six so the first goal doesn't start out complete.
+          ? Math.round(derived.monthlyExpenses * (num(profile.cashBalance) >= derived.monthlyExpenses * 3 ? 6 : 3))
+          : 0;
       if (target > 0) starterGoals.push({
         ...goalBase, id: safeId(), name: "Emergency fund", icon: "🛡️",
         goalType: "savings", color: "blue", target,
@@ -354,6 +370,13 @@ export function OnboardingWizard({ state, setState, onComplete }) {
         </label>
         <span className="ob-pill">per month</span>
       </div>
+      <label className="ob-card ob-payday">
+        <span className="ob-row-text"><strong>Payday</strong><small>Day of the month you get paid</small></span>
+        <select className="ob-input ob-select ob-day" value={profile.payday} onChange={e => set("payday", e.target.value)} aria-label="Payday, day of the month">
+          <option value="">Not sure</option>
+          {DAYS.map(d => <option key={d} value={d}>The {ordinal(d)}</option>)}
+        </select>
+      </label>
       <p className="ob-note"><Wallet size={16} aria-hidden="true" />We'll add this to Cash Flow as your salary. You can change it any time.</p>
     </WizardScreen>
   );
@@ -401,12 +424,18 @@ export function OnboardingWizard({ state, setState, onComplete }) {
             {profile.expenses.map((exp, i) => (
               <div key={i} className="ob-expense-row">
                 <span className="ob-tile" aria-hidden="true">{exp.icon || "💳"}</span>
-                {exp.custom ? (
-                  <input className="ob-inline-name" placeholder="Expense name" autoFocus value={exp.name}
-                    onChange={e => setExpense(i, "name", e.target.value)} />
-                ) : (
-                  <strong className="ob-row-name">{exp.name}</strong>
-                )}
+                <span className="ob-row-text">
+                    {exp.custom ? (
+                      <input className="ob-inline-name" placeholder="Expense name" autoFocus value={exp.name}
+                        aria-label="Expense name" onChange={e => setExpense(i, "name", e.target.value)} />
+                    ) : (
+                      <strong className="ob-row-name">{exp.name}</strong>
+                    )}
+                    <select className="ob-due" value={exp.day || ""} onChange={e => setExpense(i, "day", e.target.value)} aria-label={`${exp.name || "Expense"} due day`}>
+                      <option value="">Due day?</option>
+                      {DAYS.map(d => <option key={d} value={d}>Due on the {ordinal(d)}</option>)}
+                    </select>
+                  </span>
                 <label className="ob-money">
                   <span>{sign}</span>
                   <input type="number" inputMode="decimal" min="0" placeholder="0" autoFocus={!exp.custom}
@@ -439,7 +468,11 @@ export function OnboardingWizard({ state, setState, onComplete }) {
       } :
       profile.primaryGoal === "savings" ? {
         label: "Emergency fund target",
-        hint: derived.monthlyExpenses > 0 ? `Suggested: ${fmt(Math.round(derived.monthlyExpenses * 3))}, three months of costs` : null,
+        hint: derived.monthlyExpenses > 0
+          ? (num(profile.cashBalance) >= derived.monthlyExpenses * 3
+              ? `Suggested: ${fmt(Math.round(derived.monthlyExpenses * 6))}, six months of costs (you already cover three)`
+              : `Suggested: ${fmt(Math.round(derived.monthlyExpenses * 3))}, three months of costs`)
+          : null,
         tip: "A cash buffer for surprises. Three months of expenses is a common starting point. Progress tracks your Savings balance."
       } :
       null;

@@ -4,6 +4,7 @@ import { historyRows } from "../lib/history";
 import React, { useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Card, MonthBar, ScreenTitle } from "../components/ui";
+import { Download } from "lucide-react";
 import { monthLabel, shortMonthLabel } from "../lib/dates";
 
 
@@ -56,7 +57,6 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
         sub="Month-by-month financial summary."
         setMenuOpen={setMenuOpen}
         back={()=>setHistoryMetric(null)}
-        action={rows.length > 0 ? <button className="secondary" style={{fontSize:"13px",padding:"8px 12px"}} onClick={() => exportHistoryCSV(state)}>Export CSV</button> : null}
       />
       <MonthBar state={state} setState={setState} thin />
 
@@ -98,7 +98,7 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
           </>
         ) : (
           allAccounts.length ? allAccounts.map(a => (
-            <div key={a.id} className="account-history-row" onClick={() => setSelectedAccountId(a.id)}>
+            <div key={a.id} className="account-history-row" role="button" tabIndex={0} aria-label={`${a.name} history`} onClick={() => setSelectedAccountId(a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedAccountId(a.id); } }}>
               <span className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`} style={{width:"36px",height:"36px",fontSize:"18px"}}>{a.icon || (a.kind==="debt"?"💳":"💼")}</span>
               <span style={{flex:1,fontWeight:800,fontSize:"15px"}}>{a.name}</span>
               <span className={`kind-badge ${a.kind}`}>{a.kind}</span>
@@ -124,8 +124,15 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
               </span>
             </div>
           );
-        }) : <p className="muted">No saved monthly snapshots yet. Save a snapshot from Assets & Debts.</p>}
+        }) : <p className="muted">No saved monthly snapshots yet. Save a snapshot from Accounts.</p>}
       </Card>
+
+      {rows.length > 0 && (
+        <button type="button" className="page-footer-link" onClick={() => exportHistoryCSV(state)}>
+          <Download size={15} aria-hidden="true" />
+          <span>Export history as CSV</span>
+        </button>
+      )}
     </div>
   );
 }

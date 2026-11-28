@@ -6,6 +6,7 @@ import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/da
 import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
 import { PRO_LIMITS } from "../config";
+import { useScrollLock } from "../hooks/useScrollLock";
 
 export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, saveSnapshot, autoSaveMonthSnapshot, isDemo=false, showConfirm, isPro=false, showUpgrade }) {
   const [editingBalances, setEditingBalances] = useState(false);
@@ -13,6 +14,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
   const [hasUnsavedBalances, setHasUnsavedBalances] = useState(false);
   const [noteStatus, setNoteStatus] = useState(null); // null | "saving" | "saved"
   const [showNoDataPopup, setShowNoDataPopup] = useState(false);
+  useScrollLock(showNoDataPopup);
   const noteDebounceRef = useRef(null);
   const noteSavedTimerRef = useRef(null);
   const selectedSnapshot = state.monthSnapshots?.[state.selectedMonth];
@@ -197,7 +199,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
 
   return (
     <div className="screen">
-      <ScreenTitle title="Assets & Debts" sub="Update balances month-to-month. Changes feed your Overview." setMenuOpen={setMenuOpen} />
+      <ScreenTitle title="Accounts" sub="Update balances month-to-month. Changes feed your Overview." setMenuOpen={setMenuOpen} />
       <MonthBar state={state} setState={setState} thin hasUnsaved={hasUnsavedBalances} />
 
       {showNoDataPopup && (
@@ -322,7 +324,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
         </div>
       )}
 
-      <button
+      {(state.accounts.length > 0 || editingBalances) && <button
         className={editingBalances || assetMenuOpen ? "fab edit-active" : "fab"}
         onClick={() => {
           if (editingBalances) {
@@ -341,7 +343,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
         ) : (
           <Plus size={34}/>
         )}
-      </button>
+      </button>}
     </div>
   );
 }

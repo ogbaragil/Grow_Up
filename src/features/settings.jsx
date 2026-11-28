@@ -150,9 +150,9 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
       {/* ── Account hero ── */}
       <section className="st-hero">
         <div className="st-hero-top">
-          <div className="st-avatar" aria-hidden="true">{(displayName || "?")[0].toUpperCase()}</div>
+          <div className="st-avatar" aria-hidden="true">{(displayName || session?.user?.email || "?")[0].toUpperCase()}</div>
           <div className="st-hero-id">
-            <strong>{displayName || "there"}</strong>
+            <strong>{displayName || "Your account"}</strong>
             <span>{session?.user?.email || (isDemo ? "Demo mode" : "Not signed in")}</span>
           </div>
           <span className={`st-plan${isPro ? " pro" : ""}`}>{isPro ? "✦ Pro" : "Free"}</span>

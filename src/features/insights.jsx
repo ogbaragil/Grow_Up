@@ -2,14 +2,14 @@ import React, { useMemo } from "react";
 import { Menu, ArrowLeft } from "lucide-react";
 import { buildGrowUpInsights } from "../lib/insights";
 
-export function InsightsStrip({ state, totals, openInsights }) {
+export function InsightsStrip({ state, totals, openInsights, isPro = true }) {
   const insights = useMemo(() => buildGrowUpInsights(state, totals), [state, totals]);
 
   if (!insights.length) return null;
 
   return (
     <section className="growup-insights-strip scrollable-insights-strip" aria-label="Grow UP Insights">
-      <div className="insights-strip-scroll">
+      <div className="insights-strip-scroll" tabIndex={0} aria-label="Insights, scroll sideways">
         {insights.map((item, index) => (
           <article
             className={`insight-dashboard-card ${item.tone}`}
@@ -18,7 +18,7 @@ export function InsightsStrip({ state, totals, openInsights }) {
           >
             <div className="insights-strip-head">
               <div>
-                <p>{index === 0 ? "Grow UP Insights" : item.label}</p>
+                <p>{index === 0 ? "Grow UP Insights" : item.label}{index === 0 && !isPro && <span className="pro-tag">PRO</span>}</p>
                 <h2>{item.title}</h2>
               </div>
               <span>{item.icon}</span>

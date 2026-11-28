@@ -100,7 +100,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
 
   return (
     <div className="screen">
-      <ScreenTitle title="Your Goals" sub="Big dreams? Let's make them happen — one goal at a time." setMenuOpen={setMenuOpen} />
+      <ScreenTitle title="Goals" sub="Big dreams? Let's make them happen — one goal at a time." setMenuOpen={setMenuOpen} />
 
       {reorderMode && <div className="snapshot-banner">Reorder mode enabled · use ↑ ↓ on each goal</div>}
 
@@ -216,9 +216,9 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
         </div>
       )}
 
-      <button className={goalMenuOpen ? "fab edit-active" : "fab"} onClick={()=> isDemo ? readOnlyDemoAlert() : setGoalMenuOpen(v=>!v)} aria-label="Goal actions">
-        {goalMenuOpen ? <X size={34}/> : <Plus size={34}/>}      
-      </button>
+      {sortedActiveGoals.length > 0 && <button className={goalMenuOpen ? "fab edit-active" : "fab"} onClick={()=> isDemo ? readOnlyDemoAlert() : setGoalMenuOpen(v=>!v)} aria-label="Goal actions">
+        {goalMenuOpen ? <X size={34}/> : <Plus size={34}/>}
+      </button>}
     </div>
   );
 }
@@ -411,13 +411,14 @@ function firstYearAtOrAbove(rows, threshold) {
 }
 
 // Formatted, editable value chip: shows "$20,000" at rest, raw digits while typing.
-function CwValue({ value, onChange, prefix = "", suffix = "" }) {
+function CwValue({ label, value, onChange, prefix = "", suffix = "" }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const display = editing ? draft : `${prefix}${Number(value || 0).toLocaleString()}${suffix}`;
   return (
     <input
       className="cw-field-value"
+      aria-label={label}
       inputMode="decimal"
       value={display}
       onFocus={() => { setEditing(true); setDraft(String(value ?? 0)); }}
@@ -432,10 +433,10 @@ function CwField({ label, caption, value, onChange, prefix, suffix, min, max, st
   return (
     <div className="cw-field">
       <div className="cw-field-label">{label}</div>
-      <CwValue value={value} onChange={onChange} prefix={prefix} suffix={suffix} />
+      <CwValue label={label} value={value} onChange={onChange} prefix={prefix} suffix={suffix} />
       <div className="cw-field-caption">{caption}</div>
       <input
-        type="range" className="cw-slider"
+        type="range" className="cw-slider" aria-label={label}
         min={min} max={sliderMax} step={step}
         value={Math.min(Math.max(Number(value) || 0, min), sliderMax)}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -555,7 +556,7 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
   return (
     <div className="screen compound-screen cw-screen">
       <div className="compound-header">
-        <button className="round-nav-btn" onClick={() => setCompoundOpen(false)}><ArrowLeft size={24} /></button>
+        <button className="round-nav-btn" onClick={() => setCompoundOpen(false)} aria-label="Back"><ArrowLeft size={24} /></button>
         <div>
           <h1>Compound Wealth</h1>
           <p>Run your rich-life scenarios and see how time turns habits into wealth.</p>
@@ -671,7 +672,7 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
 
       {/* Milestones */}
       <div className="cw-section-label">Key Milestones</div>
-      <div className="cw-milestones">
+      <div className="cw-milestones" tabIndex={0} aria-label="Milestones">
         {milestones.map((m) => (
           <div className="cw-milestone" key={m.amount}>
             <span className="cw-milestone-check"><Check size={14} /></span>

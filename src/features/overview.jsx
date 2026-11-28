@@ -1,4 +1,5 @@
 import { historyRows } from "../lib/history";
+import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Repeat2, Menu, ChevronDown, TrendingUp, LogOut } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
@@ -219,6 +220,7 @@ export function ShareNetWorthCard({ netWorth, prevNet, displayName, state, total
 }
 
 export function BackfillPrompt({ state, setState, setTab }) {
+  useScrollLock(true);
   const prevMonth = addMonths(state.selectedMonth, -1);
   const prevLabel = monthLabel(prevMonth);
   const goBackfill = () => {
@@ -371,9 +373,9 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
 
       {setupCard}
 
-      <InsightsStrip state={dashboardState} totals={dashboardTotals} openInsights={()=>setInsightsOpen?.(true)} />
+      <InsightsStrip state={dashboardState} totals={dashboardTotals} openInsights={()=>setInsightsOpen?.(true)} isPro={isPro || isDemo} />
 
-      <WealthTimelineBriefCard state={dashboardState} openTimeline={()=>setTimelineOpen?.(true)} />
+      <WealthTimelineBriefCard state={dashboardState} openTimeline={()=>setTimelineOpen?.(true)} isPro={isPro || isDemo} />
 
       {primaryGoal && goalCalc && (() => {
         const colorMap = {
@@ -454,13 +456,13 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
             <div className="upcoming-card-head">
               <div>
                 <p>Coming up</p>
-                <h2>Transactions</h2>
+                <h2>Cash flow</h2>
               </div>
               <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow">→</button>
             </div>
             <div className="upcoming-mini-list">
               {upcomingMiniTxns.length ? upcomingMiniTxns.map(txn => (
-                <div className="upcoming-mini-item" key={txn.id}>
+                <div className="upcoming-mini-item" key={`${txn.id}-${txn.occurrenceDate || txn.dateObj?.toISOString?.() || ""}`}>
                   <span className={`upcoming-icon ${txn.type === "income" ? "income" : "expense"}`}>
                     {txn.icon || (txn.type === "income" ? "💵" : "💳")}
                   </span>

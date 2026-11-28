@@ -145,9 +145,8 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
               </div>
             ))}
           </div>
-          <button className="primary full" style={{marginTop:"8px"}} onClick={()=>setEditor({ type:"transaction" })}>Add your first transaction</button>
+          <button className="primary full" style={{marginTop:"8px"}} onClick={()=>setEditor({ type:"transaction" })}>Add income or a bill</button>
         </Card>
-        <button className="fab" onClick={()=>setEditor({ type:"transaction" })}><Plus size={34}/></button>
       </div>
     );
   }
@@ -202,7 +201,7 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
           ))}
         </div>
         <div className="section-title"><h2>Next {lookAhead} Days <ChevronDown size={20}/></h2><b>{next.length} upcoming</b></div>
-        {next.length ? next.map(t => <TransactionRow key={t.id + (t.occurrenceDate||"")} t={t} setEditor={setEditor}/>) : <p className="muted">No upcoming transactions in this window.</p>}
+        {next.length ? next.map(t => <TransactionRow key={t.id + (t.occurrenceDate||"")} t={t} setEditor={setEditor}/>) : <p className="muted">Nothing due in this window.</p>}
       </Card>
 
       <TransactionGroup title={`Recurring Income (${recurringIncome.length})`} total={totals.income} color="success" txns={recurringIncome} setEditor={setEditor} setState={setState}/>
@@ -216,7 +215,7 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
         />
       )}
 
-      <button className="fab" onClick={()=>setEditor({ type:"transaction" })}><Plus size={34}/></button>
+      <button className="fab" aria-label="Add cash flow item" onClick={()=>setEditor({ type:"transaction" })}><Plus size={34}/></button>
     </div>
   );
 }
@@ -250,13 +249,13 @@ export function TransactionRow({ t, setEditor, setState, controls=false }) {
       <div className={`round-icon ${t.type === "income" ? "asset" : "debt"}`}>{t.icon || (t.type==="income" ? "💵" : "💳")}</div>
       <div className="row-main">
         <strong>{t.name}</strong>
-        <span>{formatDate(t.occurrenceDate || t.date)} · {relativeDate(t.occurrenceDate || t.date)} · {frequencyLabel(t.frequency || (t.recurring ? "monthly" : "oneOff"))}{t.endsOn ? ` · ends ${formatDate(t.endsOn)}` : ""}</span>
+        <span>{t.dateUnknown ? "Date not set" : `${formatDate(t.occurrenceDate || t.date)} · ${relativeDate(t.occurrenceDate || t.date)}`} · {frequencyLabel(t.frequency || (t.recurring ? "monthly" : "oneOff"))}{t.endsOn ? ` · ends ${formatDate(t.endsOn)}` : ""}</span>
       </div>
       <strong className={t.type === "income" ? "success" : "danger"}>{t.type === "income" ? "+" : "-"}{money(t.amount)}</strong>
       {controls && (
         <div className="txn-row-actions">
-          <button className="icon-btn" onClick={()=>setEditor({ type:"transaction", item:t })}><Pencil size={18}/></button>
-          <button className="icon-btn danger" onClick={del}><Trash2 size={18}/></button>
+          <button className="icon-btn" aria-label={`Edit ${t.name}`} onClick={()=>setEditor({ type:"transaction", item:t })}><Pencil size={18}/></button>
+          <button className="icon-btn danger" aria-label={`Delete ${t.name}`} onClick={del}><Trash2 size={18}/></button>
         </div>
       )}
     </div>
