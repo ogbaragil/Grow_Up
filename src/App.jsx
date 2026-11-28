@@ -518,9 +518,9 @@ export function App() {
         ) : insightsOpen && !isPro ? (
           <>{setInsightsOpen(false)}{showUpgrade("insights")}</>
         ) : compoundOpen && isPro ? (
-          <CompoundWealthPage setCompoundOpen={setCompoundOpen} setMenuOpen={setMenuOpen} state={activeState} setState={setState} totals={totals} />
+          <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={demoMode ? () => {} : setState} totals={totals} setEditor={demoMode ? null : setEditor} />
         ) : compoundOpen && !isPro ? (
-          <>{setCompoundOpen(false)}{showUpgrade("compound")}</>
+          <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={() => {}} totals={totals} readOnly showUpgrade={showUpgrade} />
         ) : historyMetric ? (
           <HistoryPage {...common} metric={historyMetric} setHistoryMetric={setHistoryMetric} />
         ) : (
