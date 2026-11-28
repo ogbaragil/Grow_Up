@@ -7,6 +7,7 @@ import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
 import { PRO_LIMITS } from "../config";
 import { AppIcon } from "../components/AppIcon";
+import { AvatarPicker, resolveAvatarId } from "../components/Avatar";
 
 export const PRIMARY_GOAL_OPTIONS = [
   { value: "debt",    icon: "⚡", label: "Pay off debt",              sub: "Get out of debt faster" },
@@ -73,7 +74,7 @@ export function InfoBadge({ tip }) {
   );
 }
 
-export function OnboardingWizard({ state, setState, onComplete }) {
+export function OnboardingWizard({ state, setState, onComplete, avatarSeed }) {
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState({
     firstName: state.firstName || "",
@@ -88,6 +89,9 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     investBalance: "",
     debtBalance: "",
     goalTarget: "",
+    // Pre-picked, so skipping keeps a sensible default: the same character
+    // the app would show anyway for this account.
+    avatar: resolveAvatarId(state.profile?.avatar, avatarSeed),
   });
 
   const set = (k, v) => setProfile(p => ({ ...p, [k]: v }));
@@ -233,6 +237,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
           expenses: profile.expenses.filter(e => e.name && num(e.amount) > 0),
           primaryGoal: profile.primaryGoal,
           roughDebt: num(profile.debtBalance) || null,
+          avatar: profile.avatar,
         },
         accounts: s.accounts?.length ? s.accounts : starterAccounts,
         transactions: s.transactions?.length ? s.transactions : starterTransactions,
@@ -268,6 +273,11 @@ export function OnboardingWizard({ state, setState, onComplete }) {
         </div>
 
         <div className="ob-card ob-form">
+          <div className="ob-field ob-avatar-field">
+            <span className="ob-label" id="ob-avatar">Pick your avatar <em>Optional</em></span>
+            <AvatarPicker variant="strip" size={52} label="Pick your avatar" value={profile.avatar} onChange={(id) => set("avatar", id)} />
+          </div>
+
           <label className="ob-field">
             <span className="ob-label">What should we call you?</span>
             <input className="ob-input" placeholder="First name" autoComplete="given-name" value={profile.firstName} onChange={e => set("firstName", e.target.value)} />

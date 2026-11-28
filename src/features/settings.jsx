@@ -6,8 +6,10 @@ import { CURRENCY_OPTIONS } from "../lib/money";
 import React, { useEffect, useState } from "react";
 import {
   Bell, Cake, ChevronRight, Cloud, Coins, DownloadCloud, FileText, FlaskConical, HelpCircle, LogOut,
-  Minus, Moon, Plus, RotateCcw, Shield, Sparkles, Sun, Target, Trash2, UploadCloud,
+  Minus, Moon, Pencil, Plus, RotateCcw, Shield, Sparkles, Sun, Target, Trash2, UploadCloud, X,
 } from "lucide-react";
+import { Avatar, AvatarPicker, avatarName, avatarSeed, resolveAvatarId } from "../components/Avatar";
+import { useScrollLock } from "../hooks/useScrollLock";
 import { ScreenTitle } from "../components/ui";
 import { useConfirm, useToast } from "../context/ToastContext";
 import { loadEmailReminderPreferences, saveEmailReminderPreferences } from "./notifications";
@@ -69,6 +71,31 @@ function Group({ label, id, children, footer }) {
   );
 }
 
+// Bottom sheet with the avatar grid. A tap saves straight away (the hero
+// behind updates live); Done, the backdrop or Escape closes it.
+function AvatarSheet({ value, onPick, onClose }) {
+  useScrollLock(true);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <div className="more-backdrop" onClick={onClose}>
+      <section className="more-sheet av-sheet" role="dialog" aria-modal="true" aria-label="Choose your avatar" onClick={(e) => e.stopPropagation()}>
+        <div className="more-grabber" aria-hidden="true" />
+        <div className="more-head">
+          <h2>Your avatar</h2>
+          <button type="button" className="more-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        </div>
+        <p className="av-sheet-sub">Tap one to use it. Only you see it.</p>
+        <AvatarPicker variant="grid" size={64} showNames value={value} onChange={onPick} label="Your avatar" />
+        <button type="button" className="av-sheet-done" onClick={onClose}>Done</button>
+      </section>
+    </div>
+  );
+}
+
 export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenuOpen, session, displayName, signOut, isDemo=false, enterDemoMode, exitDemoMode, isPro=false, showUpgrade}) {
   // Pulled from context instead of props: App's render site historically
   // omitted these, which made every handler below throw on undefined and
@@ -79,6 +106,15 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
   const [savingEmail, setSavingEmail] = useState(false);
   const currentAge = getCurrentAge(state.profile);
   const signedIn = Boolean(session?.user?.email);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const seed = avatarSeed(session, isDemo);
+  const avatarId = resolveAvatarId(isDemo ? null : state.profile?.avatar, seed);
+  const openAvatar = () => {
+    if (isDemo) { notify("Exit preview to change your avatar.", "info"); return; }
+    setAvatarOpen(true);
+  };
+  const AvatarTile = () => <Avatar size={36} id={avatarId} />;
+  const pickAvatar = (id) => update({ profile: { ...(state.profile || {}), avatar: id } });
 
   // The server row is the source of truth for reminders (they're on by
   // default there), so pull it in whenever Settings opens.
@@ -163,7 +199,10 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
       {/* ── Account hero ── */}
       <section className="st-hero">
         <div className="st-hero-top">
-          <div className="st-avatar" aria-hidden="true">{(displayName || session?.user?.email || "?")[0].toUpperCase()}</div>
+          <button type="button" className="st-avatar-btn" onClick={openAvatar} aria-label={`Avatar: ${avatarName(avatarId)}. Change avatar`}>
+            <Avatar className="st-avatar" size={52} id={avatarId} />
+            <span className="st-avatar-edit" aria-hidden="true"><Pencil size={11} strokeWidth={2.75} /></span>
+          </button>
           <div className="st-hero-id">
             <strong>{displayName || "Your account"}</strong>
             <span>{session?.user?.email || (isDemo ? "Demo mode" : "Not signed in")}</span>
@@ -264,6 +303,7 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
 
       {/* ── Preferences ── */}
       <Group label="Preferences">
+        <Row icon={AvatarTile} tone="avatar" title="Avatar" sub={avatarName(avatarId)} onClick={openAvatar} chevron />
         <Row icon={Coins} tone="green" title="Currency" sub="For all balances and reports">
           <select
             className="st-select"
@@ -319,6 +359,8 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
         <Row icon={Trash2} tone="red" title="Delete account" sub="Removes your account and all data"
           danger onClick={isDemo ? undefined : () => { window.location.href = "/delete-account"; }} />
       </Group>
+
+      {avatarOpen && <AvatarSheet value={avatarId} onPick={pickAvatar} onClose={() => setAvatarOpen(false)} />}
 
       <footer className="settings-footer">
         Grow UP by <a href="https://ogbara.com.au" target="_blank" rel="noopener">Ogbara</a>
