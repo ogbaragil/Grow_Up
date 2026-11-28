@@ -1,3 +1,0 @@
-Added missing slim goal card refinements:
-- .goal-card.slim.open
-- .goal-top.compact svg
