@@ -167,6 +167,8 @@
 .ins-sentence { margin: 8px 0 0; font-size: 15px; line-height: 1.45; font-weight: 600; }
 .ins-topup { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--ins-up-soft); color: var(--ins-up); font-size: 14px; font-weight: 700; line-height: 1.4; }
 
+.ins-topup.calm { background: var(--ins-track); color: var(--text); font-weight: 600; }
+
 /* Free preview */
 .ins-lock { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
 :root[data-theme="dark"] .ins-lock { background: #121a2b; border-color: rgba(255,255,255,.08); }

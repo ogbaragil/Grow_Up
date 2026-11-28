@@ -373,7 +373,7 @@ function MoneyDateSection({ report, go }) {
         <>
           <p className={`ins-date ${r.months <= 12 && (r.mode === "shortfall" || r.months < 1) ? "down" : ""}`}>{r.cash <= 0 ? "Today" : r.far ? "10+ years" : when}</p>
           <p className="ins-sentence">{r.sentence}</p>
-          {r.cash > 0 && <p className="ins-topup">{r.topUpLine}</p>}
+          {r.cash > 0 && <p className={`ins-topup ${r.gentle ? "calm" : ""}`}>{r.topUpLine}</p>}
           <p className="ins-fine">Counts cash in {r.cashNames.length ? r.cashNames.join(", ") : "savings accounts"} against a typical month from Cash Flow, with yearly and quarterly items spread across the year.</p>
         </>
       ) : (
