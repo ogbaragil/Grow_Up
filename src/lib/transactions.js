@@ -100,6 +100,9 @@ export function upcomingTransactions(transactions, days) {
   const out = [];
 
   for (const transaction of transactions) {
+    // Items whose day of the month was never set (e.g. "Not sure" in
+    // onboarding) have no real due date, so they don't appear as upcoming.
+    if (transaction.dateUnknown) continue;
     const frequency = normalizeFrequency(transaction.frequency || (transaction.recurring ? "monthly" : "oneOff"));
     let occurrenceDate = new Date(transaction.date);
 

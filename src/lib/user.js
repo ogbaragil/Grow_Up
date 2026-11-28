@@ -18,12 +18,9 @@ export function getUserDisplayName(session, state) {
     return state.firstName;
   }
 
-  const emailPrefix = session?.user?.email?.split("@")?.[0];
-  if (emailPrefix) {
-    return emailPrefix;
-  }
-
-  return "there";
+  // No real name: return empty so screens show a neutral label instead of
+  // greeting people by their email prefix.
+  return "";
 }
 
 // Age derived from birth month+year ("YYYY-MM"), so it stays current without
