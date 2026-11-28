@@ -1,422 +1,353 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, X, Check, ChevronRight, CalendarDays, NotebookPen } from "lucide-react";
+import { Plus, Pencil, Check, ChevronRight, CalendarDays, NotebookPen, CalendarPlus } from "lucide-react";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Card, EmptyState, MonthBar, ScreenTitle } from "../components/ui";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/dates";
 import { money, shortMoney } from "../lib/money";
+import { isCash } from "../lib/insightsEngine";
 import { readOnlyDemoAlert } from "../state/demo";
 import { PRO_LIMITS } from "../config";
-import { useScrollLock } from "../hooks/useScrollLock";
 import { AppIcon } from "../components/AppIcon";
+import { BalanceInput } from "../components/BalanceInput";
+import {
+  commitMonth, monthUpdateProgress, referenceMonth,
+  sameAsLastMonth, setMonthBalance, setMonthNote
+} from "../state/monthBalances";
+import "./accounts.css";
 
-export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, saveSnapshot, autoSaveMonthSnapshot, isDemo=false, showConfirm, isPro=false, showUpgrade }) {
-  const [editingBalances, setEditingBalances] = useState(false);
-  const [assetMenuOpen, setAssetMenuOpen] = useState(false);
-  const [hasUnsavedBalances, setHasUnsavedBalances] = useState(false);
-  const [noteStatus, setNoteStatus] = useState(null); // null | "saving" | "saved"
-  const [showNoDataPopup, setShowNoDataPopup] = useState(false);
-  useScrollLock(showNoDataPopup);
-  const noteDebounceRef = useRef(null);
-  const noteSavedTimerRef = useRef(null);
-  const selectedSnapshot = state.monthSnapshots?.[state.selectedMonth];
-  const prevSnapshot = state.monthSnapshots?.[addMonths(state.selectedMonth, -1)];
+const monthName = (key) => monthLabel(key).split(" ")[0];
+const MINUS = "−";
+const COMMIT_DELAY = 700;
 
-  const isPastMonth = !isFutureMonth(state.selectedMonth) && state.selectedMonth !== currentMonthKey();
+// Balances save as you type (see state/monthBalances.js). There is no edit
+// mode and no save button: "Update balances" only shows the input boxes.
+export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, isDemo=false, isPro=false, showUpgrade, requestBackupSoon }) {
+  const month = state.selectedMonth;
+  const isCurrent = month === currentMonthKey();
+  const isPastMonth = !isFutureMonth(month) && !isCurrent;
+  const selectedSnapshot = state.monthSnapshots?.[month];
+  const hasSaved = !!selectedSnapshot?.accounts;
+  const prevKey = addMonths(month, -1);
+  const prevSnapshot = state.monthSnapshots?.[prevKey];
+  const refKey = referenceMonth(state, month);
+  const refSnapshot = refKey ? state.monthSnapshots[refKey] : null;
+  const progress = isDemo ? null : monthUpdateProgress(state, month);
+  const needsUpdate = !!progress && !progress.complete;
+  const reviewedIds = Array.isArray(selectedSnapshot?.reviewedIds) ? selectedSnapshot.reviewedIds : null;
 
+  const [updating, setUpdating] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null); // null | "saving" | "saved"
+  const [noteOpen, setNoteOpen] = useState(false);
+  const returnToCurrentRef = useRef(false);
+  const commitTimerRef = useRef(null);
+  const savedTimerRef = useRef(null);
+  const pendingMonthRef = useRef(null);
+
+  // Writes land in state immediately; this follow-up refreshes the month's
+  // goal progress (as the old ✓ save did) and asks for a cloud backup soon.
+  const flushCommit = () => {
+    clearTimeout(commitTimerRef.current);
+    const m = pendingMonthRef.current;
+    if (!m) return;
+    pendingMonthRef.current = null;
+    setState(s => commitMonth(s, m));
+    requestBackupSoon?.();
+    setSaveStatus("saved");
+    clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setSaveStatus(null), 2200);
+  };
+
+  const scheduleCommit = () => {
+    if (pendingMonthRef.current && pendingMonthRef.current !== month) flushCommit();
+    pendingMonthRef.current = month;
+    setSaveStatus("saving");
+    clearTimeout(commitTimerRef.current);
+    commitTimerRef.current = setTimeout(flushCommit, COMMIT_DELAY);
+  };
+
+  useEffect(() => () => { flushCommit(); clearTimeout(savedTimerRef.current); }, []);
+
+  // Changing month: finish any pending save, then open the inputs if this
+  // month is waiting to be updated (or the user came here to log it).
   useEffect(() => {
-    const snap = state.monthSnapshots?.[state.selectedMonth];
-    const past = !isFutureMonth(state.selectedMonth) && state.selectedMonth !== currentMonthKey();
-
-    // Arriving via the backfill prompt: the user already said yes, so skip
-    // the redundant "no saved data" popup and go straight to the right mode.
+    flushCommit();
+    setNoteOpen(false);
+    const past = !isFutureMonth(month) && month !== currentMonthKey();
     if (past && state.backfillIntent && !isDemo) {
-      setShowNoDataPopup(false);
       setState(s => ({ ...s, backfillIntent: false }));
-      if (state.accounts.length === 0) {
-        setEditor({ type:"account", defaultKind:"asset" });
-      } else {
-        setEditingBalances(true);
-      }
+      if (state.accounts.length === 0) { setUpdating(false); setEditor({ type:"account", defaultKind:"asset" }); return; }
+      returnToCurrentRef.current = true;
+      setUpdating(true);
       return;
     }
+    if (!past) returnToCurrentRef.current = false;
+    setUpdating(needsUpdate);
+  }, [month]);
 
-    if (past && !snap && !isDemo) {
-      setShowNoDataPopup(true);
-      setEditingBalances(false);
-    } else {
-      setShowNoDataPopup(false);
-    }
-  }, [state.selectedMonth]);
+  useEffect(() => { if (needsUpdate) setUpdating(true); }, [needsUpdate]);
 
-  const displayedAccounts = selectedSnapshot?.accounts || state.accounts;
-  const accountsWithPrev = displayedAccounts.map(account => {
+  const displayedAccounts = (hasSaved ? selectedSnapshot.accounts : state.accounts) || [];
+  const rows = displayedAccounts.map(account => {
     const prevAccount = prevSnapshot?.accounts?.find(a => a.id === account.id);
-    const previous = prevAccount ? Number(prevAccount.balance || 0) : 0;
-    // No saved balance last month: nothing to compare against, so the row
-    // says "Starting balance" instead of showing the whole balance as a gain.
-    return { ...account, previous, noPrevious: !prevAccount };
+    const refAccount = refSnapshot?.accounts?.find(a => a.id === account.id);
+    return {
+      ...account,
+      previous: prevAccount ? Number(prevAccount.balance || 0) : 0,
+      noPrevious: !prevAccount,
+      refBalance: refAccount ? Number(refAccount.balance || 0) : null,
+      reviewed: !!reviewedIds && reviewedIds.includes(account.id)
+    };
   });
-
-  const assets = accountsWithPrev.filter(a => a.kind === "asset");
-  const debts = accountsWithPrev.filter(a => a.kind === "debt");
+  const assets = rows.filter(a => a.kind === "asset");
+  const debts = rows.filter(a => a.kind === "debt");
+  const groupTotal = (list) => list.reduce((s, a) => s + Number(a.balance || 0), 0);
 
   const updateBalance = (id, value) => {
-    const numericValue = Number(value || 0);
-    setHasUnsavedBalances(true);
+    if (isDemo) return readOnlyDemoAlert();
+    setState(s => setMonthBalance(s, month, id, value));
+    scheduleCommit();
+  };
 
-    setState(s => {
-      const existingSnapshot = s.monthSnapshots?.[s.selectedMonth];
-
-      if (existingSnapshot) {
-        const updatedAccounts = (existingSnapshot.accounts || s.accounts).map(a =>
-          a.id === id ? { ...a, balance:numericValue } : a
-        );
-
-        const assets = updatedAccounts.filter(a => a.kind === "asset").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-        const debts = updatedAccounts.filter(a => a.kind === "debt").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-
-        return {
-          ...s,
-          monthSnapshots: {
-            ...s.monthSnapshots,
-            [s.selectedMonth]: {
-              ...existingSnapshot,
-              accounts: updatedAccounts,
-              assets,
-              debts,
-              net: assets - debts,
-              updatedAt: new Date().toISOString()
-            }
-          }
-        };
-      }
-
-      const priorSnapshot = s.monthSnapshots?.[addMonths(s.selectedMonth, -1)];
-      const editingPastMonth = s.selectedMonth !== currentMonthKey();
-
-      // Past month with no snapshot yet (the backfill case): create the
-      // snapshot on first edit, seeded from current accounts. Never write
-      // historical values into live `accounts`.
-      if (editingPastMonth) {
-        const seededAccounts = s.accounts.map(a =>
-          a.id === id ? { ...a, balance:numericValue } : { ...a }
-        );
-        const assets = seededAccounts.filter(a => a.kind === "asset").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-        const debts = seededAccounts.filter(a => a.kind === "debt").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-        return {
-          ...s,
-          monthSnapshots: {
-            ...s.monthSnapshots,
-            [s.selectedMonth]: {
-              accounts: seededAccounts,
-              assets,
-              debts,
-              net: assets - debts,
-              note: "",
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString()
-            }
-          }
-        };
-      }
-
-      return {
-        ...s,
-        accounts: s.accounts.map(a => {
-          if (a.id !== id) return a;
-          const priorAccount = priorSnapshot?.accounts?.find(pa => pa.id === a.id);
-          return {
-            ...a,
-            previous: priorAccount ? Number(priorAccount.balance || 0) : 0,
-            balance:numericValue
-          };
-        })
-      };
-    });
+  const markSame = (id) => {
+    if (isDemo) return readOnlyDemoAlert();
+    setState(s => sameAsLastMonth(s, month, id));
+    scheduleCommit();
   };
 
   const updateNote = (value) => {
-    setNoteStatus("saving");
-    if (noteDebounceRef.current) clearTimeout(noteDebounceRef.current);
-    if (noteSavedTimerRef.current) clearTimeout(noteSavedTimerRef.current);
-    noteDebounceRef.current = setTimeout(() => {
-      setState(s => {
-        const snap = s.monthSnapshots?.[s.selectedMonth];
-        if (!snap) return s;
-        return {
-          ...s,
-          monthSnapshots: {
-            ...s.monthSnapshots,
-            [s.selectedMonth]: { ...snap, note: value }
-          }
-        };
-      });
-      setNoteStatus("saved");
-      noteSavedTimerRef.current = setTimeout(() => setNoteStatus(null), 2000);
-    }, 600);
+    if (isDemo) return readOnlyDemoAlert();
+    setState(s => setMonthNote(s, month, value));
+    scheduleCommit();
   };
 
-  const openAddAccount = (kind) => {
+  const openAccount = (account) => {
     if (isDemo) return readOnlyDemoAlert();
-    setAssetMenuOpen(false);
-    setEditor({ type:"account", defaultKind:kind });
+    flushCommit();
+    const live = state.accounts.find(a => a.id === account.id) || account;
+    // Name, icon and type from the live account; balance from the month on screen.
+    setEditor({ type:"account", item:{ ...live, balance:account.balance }, defaultKind:account.kind, month });
   };
 
-  const toggleBalanceEdit = () => {
+  const startUpdating = () => {
     if (isDemo) return readOnlyDemoAlert();
-    setAssetMenuOpen(false);
-    if (state.accounts.length === 0) {
-      setEditor({ type:"account", defaultKind:"asset" });
-      return;
-    }
-    setEditingBalances(value => !value);
+    if (state.accounts.length === 0) { setEditor({ type:"account", defaultKind:"asset" }); return; }
+    setUpdating(true);
   };
 
-  const openLogHistory = () => {
-    if (isDemo) return readOnlyDemoAlert();
-    setAssetMenuOpen(false);
-    setState(s => ({ ...s, selectedMonth: addMonths(s.selectedMonth, -1) }));
-    setEditingBalances(true);
-  };
-
-  const saveAndClose = async () => {
-    if (isDemo) return readOnlyDemoAlert();
-    // Flush any pending note debounce before saving so the note isn't lost
-    if (noteDebounceRef.current) {
-      clearTimeout(noteDebounceRef.current);
-      noteDebounceRef.current = null;
-    }
-    setAssetMenuOpen(false);
-    setEditingBalances(false);
-    setHasUnsavedBalances(false);
-    const wasPastMonth = state.selectedMonth !== currentMonthKey();
-    await (autoSaveMonthSnapshot ? autoSaveMonthSnapshot(state) : saveSnapshot());
-    // After backfilling a historical month, bring the user back to "now" so
-    // any further edits apply to the present, not last month.
-    if (wasPastMonth) {
+  const finishUpdating = () => {
+    flushCommit();
+    setUpdating(false);
+    // Logged a past month from the current one: take them back to "now".
+    if (returnToCurrentRef.current && isPastMonth) {
+      returnToCurrentRef.current = false;
       setState(s => ({ ...s, selectedMonth: currentMonthKey() }));
     }
   };
 
+  const logPastMonth = () => {
+    if (isDemo) return readOnlyDemoAlert();
+    if (state.accounts.length === 0) { setEditor({ type:"account", defaultKind:"asset" }); return; }
+    flushCommit();
+    // Same path as the Overview backfill prompt, so there's no second question.
+    setState(s => ({ ...s, selectedMonth: addMonths(s.selectedMonth, -1), backfillIntent: true }));
+  };
+
+  const openAddAccount = () => {
+    if (isDemo) return readOnlyDemoAlert();
+    flushCommit();
+    setEditor({ type:"account", defaultKind:"asset" });
+  };
+
+  const showInputs = updating && !isDemo && state.accounts.length > 0;
+  const firstMonth = !prevSnapshot;
+  const refLabel = refKey === prevKey ? "last month" : monthName(refKey || prevKey);
+  const groupSub = firstMonth
+    ? (isCurrent && !refKey ? "First month, so nothing to compare yet" : `Nothing saved for ${monthName(prevKey)} to compare with`)
+    : `Compared with ${monthName(prevKey)}`;
+  const hasAnything = state.accounts.length > 0 || displayedAccounts.length > 0;
+
   return (
-    <div className="screen">
-      <ScreenTitle title="Accounts" sub="Update balances month-to-month. Changes feed your Overview." setMenuOpen={setMenuOpen} />
-      <MonthBar state={state} setState={setState} thin hasUnsaved={hasUnsavedBalances} />
+    <div className="screen acc-page">
+      <ScreenTitle title="Accounts" sub="Assets and debts" setMenuOpen={setMenuOpen} />
+      <MonthBar state={state} setState={setState} thin />
 
-      {showNoDataPopup && (
-        <div className="no-data-popup-backdrop" onClick={() => setShowNoDataPopup(false)}>
-          <div className="no-data-popup" onClick={e => e.stopPropagation()}>
-            <div className="no-data-popup-icon"><CalendarDays size="1em" strokeWidth={1.8} aria-hidden="true" /></div>
-            <h3>No saved data for<br />{monthLabel(state.selectedMonth)}</h3>
-            <p>Do you want to log what your balances were this month?</p>
-            <div className="no-data-popup-actions">
-              <button
-                className="primary"
-                onClick={() => {
-                  setShowNoDataPopup(false);
-                  if (state.accounts.length === 0) {
-                    setEditor({ type:"account", defaultKind:"asset" });
-                    return;
-                  }
-                  setEditingBalances(true);
-                }}
-              >Log entry</button>
-              <button
-                className="ghost"
-                onClick={() => setShowNoDataPopup(false)}
-              >Skip</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isPastMonth && !selectedSnapshot && !editingBalances && (
-        <div className="snapshot-banner info">
-          No saved data for {monthLabel(state.selectedMonth)} — balances shown are your current values, not historical. Tap + to log this month's actual balances.
-        </div>
-      )}
-
-      {isPastMonth && editingBalances && (
-        <div className="snapshot-banner info">
-          You're editing a past month — enter the balances as they were then and tap ✓ to save.
-        </div>
-      )}
-
-      <div className={`snapshot-banner ${hasUnsavedBalances ? "unsaved" : "saved"}`}>
-        {hasUnsavedBalances
-          ? "Unsaved balance changes · tap the green check to save and back up"
-          : selectedSnapshot
-            ? `Snapshot saved for ${monthLabel(state.selectedMonth)} · ${editingBalances ? "editing enabled" : "locked"}`
-            : isPastMonth
-              ? `No snapshot saved for ${monthLabel(state.selectedMonth)}`
-              : "Current month · changes save when you tap the green check"}
-      </div>
-
-      {selectedSnapshot && (
-        <div className="month-note-card">
-          <div className="month-note-label">
-            <span className="month-note-label"><NotebookPen size={15} aria-hidden="true" /> Month note</span>
-            {noteStatus && <span className={`note-save-status ${noteStatus}`}>{noteStatus === "saving" ? "Saving…" : <><Check size={13} strokeWidth={3} aria-hidden="true" /> Saved</>}</span>}
-          </div>
-          <textarea
-            key={state.selectedMonth}
-            className="snapshot-note-textarea"
-            placeholder="Add a note — a bonus, big purchase, or market event…"
-            defaultValue={selectedSnapshot.note || ""}
-            onChange={e => updateNote(e.target.value)}
-          />
-        </div>
-      )}
-
-      {!isPro && !isDemo && state.accounts.length >= PRO_LIMITS.accounts - 2 && (
-        <div className="free-usage-row">
-          <span>
-            <strong>{Math.min(state.accounts.length, PRO_LIMITS.accounts)} of {PRO_LIMITS.accounts}</strong> free accounts used
-            <small> · assets and debts count together</small>
+      {state.accounts.length > 0 && !isDemo && (
+        <div className="acc-actions">
+          {showInputs ? (
+            <button type="button" className="acc-btn acc-btn-primary" onClick={finishUpdating}><Check size={17} strokeWidth={2.6} aria-hidden="true" />Done</button>
+          ) : (
+            <button type="button" className="acc-btn acc-btn-primary" onClick={startUpdating}><Pencil size={16} aria-hidden="true" />Update balances</button>
+          )}
+          {isCurrent && !showInputs && (
+            <button type="button" className="acc-btn acc-btn-ghost" onClick={logPastMonth}><CalendarPlus size={16} aria-hidden="true" />Log past month</button>
+          )}
+          <span className={`acc-save ${saveStatus || ""}`} role="status" aria-live="polite">
+            {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? <><Check size={13} strokeWidth={3} aria-hidden="true" />Saved</> : ""}
           </span>
-          <button type="button" onClick={() => showUpgrade?.("accounts")}>Get more</button>
         </div>
       )}
 
-      {state.accounts.length === 0 ? (
-        <EmptyState icon="💼" title="No accounts yet" text="Add assets and debts to calculate net worth." action="Add account" onClick={()=>openAddAccount("asset")}/>
+      {/* New month: the page's main job, said plainly. */}
+      {isCurrent && progress && showInputs && (reviewedIds || !hasSaved) && (
+        <div className={`acc-prompt ${progress.complete ? "done" : ""}`}>
+          <div className="acc-prompt-head">
+            <strong>{progress.complete ? `${monthName(month)} is up to date` : `Time to update ${monthName(month)}`}</strong>
+            <span>{progress.done} of {progress.total} updated</span>
+          </div>
+          <div className="acc-progress" aria-hidden="true"><i style={{ width:`${Math.round(progress.done / progress.total * 100)}%` }} /></div>
+          <p>{progress.complete
+            ? "All saved. History, Insights and your goals now use these balances."
+            : `Change any balance that moved, or tap “Same as ${refLabel}”. Each change saves as you go.`}</p>
+        </div>
+      )}
+
+      {isPastMonth && !hasSaved && !showInputs && state.accounts.length > 0 && !isDemo && (
+        <div className="acc-inline-card">
+          <CalendarDays size={20} aria-hidden="true" />
+          <div>
+            <strong>No balances saved for {monthLabel(month)}</strong>
+            <p>The figures below are today's balances.</p>
+          </div>
+          <button type="button" className="acc-btn acc-btn-primary small" onClick={startUpdating}>Add them</button>
+        </div>
+      )}
+
+      {isPastMonth && showInputs && (
+        <p className="acc-hint">Enter balances as they were at the end of {monthLabel(month)}. Each change saves as you go{hasSaved ? "." : ", and today's balances stay as they are."}</p>
+      )}
+
+      {!hasAnything ? (
+        <EmptyState icon="💼" title="No accounts yet" text="Add assets and debts to calculate net worth." action="Add account" onClick={openAddAccount}/>
       ) : (
         <>
-          <AccountGroup
-            title={`Assets (${assets.length})`}
-            sub={prevSnapshot ? "Compared to last month" : `Starting balances for ${monthLabel(state.selectedMonth)}`}
-            accounts={assets}
-            updateBalance={updateBalance}
-            readOnly={!!selectedSnapshot && !editingBalances}
-            editingBalances={editingBalances}
-            setEditor={setEditor}
-            setState={setState}
-            showConfirm={showConfirm}
-          />
-          <AccountGroup
-            title={`Debts (${debts.length})`}
-            sub={prevSnapshot ? "Compared to last month" : `Starting balances for ${monthLabel(state.selectedMonth)}`}
-            accounts={debts}
-            updateBalance={updateBalance}
-            readOnly={!!selectedSnapshot && !editingBalances}
-            editingBalances={editingBalances}
-            setEditor={setEditor}
-            setState={setState}
-            showConfirm={showConfirm}
-          />
-          <Card className="summary-list">
-            <div onClick={()=>setHistoryMetric("assets")}><span>Assets (this month)</span><strong>{money(totals.assets)}</strong></div>
-            <div onClick={()=>setHistoryMetric("debts")}><span>Debts (this month)</span><strong>{money(totals.debts)}</strong></div>
-            <div className="bold" onClick={()=>setHistoryMetric("net")}><span>Net Worth</span><strong>{money(totals.net)}</strong></div>
-          </Card>
-          <button className="page-footer-link" onClick={()=>setHistoryMetric("net")}>
-            <span>View your net worth history</span>
-            <ChevronRight size={15} />
-          </button>
+          <AccountGroup title="Assets" sub={groupSub} total={groupTotal(assets)} accounts={assets} showInputs={showInputs}
+            firstMonth={firstMonth} refLabel={refLabel} onOpen={openAccount} onBalance={updateBalance} onSame={markSame} monthKey={month} />
+          <AccountGroup title="Debts" sub={groupSub} total={groupTotal(debts)} accounts={debts} showInputs={showInputs}
+            firstMonth={firstMonth} refLabel={refLabel} onOpen={openAccount} onBalance={updateBalance} onSame={markSame} monthKey={month} />
+
+          {!isPro && !isDemo && state.accounts.length >= PRO_LIMITS.accounts - 2 && (
+            <div className="free-usage-row">
+              <span>
+                <strong>{Math.min(state.accounts.length, PRO_LIMITS.accounts)} of {PRO_LIMITS.accounts}</strong> free accounts used
+                <small> · assets and debts count together</small>
+              </span>
+              <button type="button" onClick={() => showUpgrade?.("accounts")}>Get more</button>
+            </div>
+          )}
+
+          <section className="card acc-totals">
+            <button type="button" onClick={()=>setHistoryMetric("assets")}><span>Assets in {monthName(month)}</span><strong>{money(totals.assets)}</strong><ChevronRight size={16} aria-hidden="true" /></button>
+            <button type="button" onClick={()=>setHistoryMetric("debts")}><span>Debts in {monthName(month)}</span><strong>{money(totals.debts)}</strong><ChevronRight size={16} aria-hidden="true" /></button>
+            <button type="button" className="net" onClick={()=>setHistoryMetric("net")}>
+              <span>Net worth</span>
+              <strong className={totals.net < 0 ? "neg" : ""}>{totals.net < 0 ? `${MINUS}${money(Math.abs(totals.net))}` : money(totals.net)}</strong>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </section>
+
+          {isDemo ? (selectedSnapshot?.note ? (
+            <div className="acc-note"><NotebookPen size={16} aria-hidden="true" /><span className="has-note">{selectedSnapshot.note}</span></div>
+          ) : null) : noteOpen ? (
+            <div className="acc-note open">
+              <div className="acc-note-head">
+                <span><NotebookPen size={15} aria-hidden="true" /> Note for {monthName(month)}</span>
+                <button type="button" onClick={() => { flushCommit(); setNoteOpen(false); }}>Done</button>
+              </div>
+              <textarea
+                key={month}
+                autoFocus
+                aria-label={`Note for ${monthLabel(month)}`}
+                placeholder="A bonus, a big purchase, a market dip…"
+                defaultValue={selectedSnapshot?.note || ""}
+                onChange={e => updateNote(e.target.value)}
+              />
+            </div>
+          ) : (
+            <button type="button" className="acc-note" onClick={() => setNoteOpen(true)}>
+              <NotebookPen size={16} aria-hidden="true" />
+              <span className={selectedSnapshot?.note ? "has-note" : ""}>{selectedSnapshot?.note || `Add a note for ${monthName(month)}`}</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
 
-      {assetMenuOpen && (
-        <div className="asset-fab-menu">
-          <button onClick={()=>openAddAccount("asset")}><span className="menu-icon green">+</span><b>Add asset</b></button>
-          <button onClick={()=>openAddAccount("debt")}><span className="menu-icon red">+</span><b>Add debt</b></button>
-          <button onClick={toggleBalanceEdit}><span className="menu-icon gray"><Pencil size={17} aria-hidden="true" /></span><b>{editingBalances ? "Done Editing" : "Edit Balances"}</b></button>
-          <button onClick={openLogHistory}><span className="menu-icon gray"><CalendarDays size={17} aria-hidden="true" /></span><b>Log past month</b></button>
-        </div>
-      )}
-
-      {(state.accounts.length > 0 || editingBalances) && <button
-        className={editingBalances || assetMenuOpen ? "fab edit-active" : "fab"}
-        onClick={() => {
-          if (editingBalances) {
-            saveAndClose();
-            return;
-          }
-          if (isDemo) return readOnlyDemoAlert();
-          setAssetMenuOpen(value => !value);
-        }}
-        aria-label={editingBalances ? "Finish editing balances" : assetMenuOpen ? "Close asset actions" : "Open asset actions"}
-      >
-        {editingBalances ? (
-          <Check size={30}/>
-        ) : assetMenuOpen ? (
-          <X size={34}/>
-        ) : (
+      {state.accounts.length > 0 && !showInputs && (
+        <button className="fab" onClick={openAddAccount} aria-label="Add an asset or debt">
           <Plus size={34}/>
-        )}
-      </button>}
+        </button>
+      )}
     </div>
   );
 }
 
-export function AccountGroup({ title, sub, accounts, updateBalance, readOnly, editingBalances=false, setEditor, setState, showConfirm }) {
-  const editAccount = (account) => {
-    setEditor?.({ type:"account", item:account, defaultKind:account.kind });
-  };
-
-  const deleteAccount = async (account) => {
-    if (!(await showConfirm?.(`Delete ${account.name}? This removes it from your account list and future live balances.`))) return;
-
-    setState?.(s => {
-      const nextAccounts = s.accounts.filter(a => a.id !== account.id);
-
-      // Also remove from existing month snapshots so old reports stay consistent
-      // with the user's explicit delete choice.
-      const nextSnapshots = Object.fromEntries(
-        Object.entries(s.monthSnapshots || {}).map(([key, snap]) => {
-          const accounts = (snap.accounts || []).filter(a => a.id !== account.id);
-          const assets = accounts.filter(a => a.kind === "asset").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-          const debts = accounts.filter(a => a.kind === "debt").reduce((sum, a) => sum + Number(a.balance || 0), 0);
-          return [key, { ...snap, accounts, assets, debts, net:assets - debts, updatedAt:new Date().toISOString() }];
-        })
-      );
-
-      return {
-        ...s,
-        accounts: nextAccounts,
-        monthSnapshots: nextSnapshots
-      };
-    });
-  };
-
+function AccountGroup({ title, sub, total, accounts, showInputs, firstMonth, refLabel, onOpen, onBalance, onSame, monthKey }) {
   return (
-    <Card className="account-group">
-      <h2>{title}</h2>
-      <p>{sub}</p>
-      {accounts.map(a => {
-        const delta = Number(a.balance || 0) - Number(a.previous || 0);
-        const deltaAbs = Math.abs(delta);
-        const isUp = delta > 0;
-        // Colour by impact, not direction: for debts a decrease is good (green)
-        // and an increase is bad (red) — the inverse of assets.
-        const isGood = a.kind === "debt" ? delta < 0 : delta > 0;
-        const deltaClass = a.noPrevious || delta === 0 ? "flat" : isGood ? "up" : "down";
-        return (
-          <div className="account-row-v2" key={a.id}>
-            <div className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`}><AppIcon icon={a.icon} fallback={a.kind==="debt" ? "💳" : "💼"} /></div>
-            <div className="account-row-v2-main">
-              <strong className="account-row-v2-name">{a.name}</strong>
-              <span className={`account-row-v2-delta ${deltaClass}`}>
-                {a.noPrevious ? "Starting balance" : delta === 0 ? "— No change" : `${isUp ? "▲" : "▼"} ${isUp ? "+" : "-"}${money(deltaAbs)}`}
-              </span>
-            </div>
-            <div className="account-actions-wrap">
-              {readOnly ? (
-                <div className="balance-display-v2"><strong>{money(a.balance)}</strong></div>
-              ) : (
-                <input className={editingBalances ? "balance-input editing" : "balance-input"} value={a.balance} type="number" onChange={(e)=>updateBalance(a.id, e.target.value)} />
-              )}
-              {editingBalances && (
-                <div className="account-row-actions">
-                  <button onClick={()=>editAccount(a)} aria-label={`Edit ${a.name}`}><Pencil size={16}/></button>
-                  <button className="delete" onClick={()=>deleteAccount(a)} aria-label={`Delete ${a.name}`}><Trash2 size={16}/></button>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </Card>
+    <section className="card acc-group">
+      <header>
+        <div>
+          <h2>{title} <small>{accounts.length}</small></h2>
+          <p>{sub}</p>
+        </div>
+        <strong className="acc-group-total">{money(total)}</strong>
+      </header>
+      {accounts.length === 0 && <p className="acc-empty">No {title.toLowerCase()} yet.</p>}
+      {accounts.map(a => showInputs
+        ? <AccountInputRow key={a.id} a={a} refLabel={refLabel} onBalance={onBalance} onSame={onSame} onOpen={onOpen} monthKey={monthKey} />
+        : <AccountRow key={a.id} a={a} firstMonth={firstMonth} onOpen={onOpen} />)}
+    </section>
+  );
+}
+
+function deltaFor(a) {
+  const delta = Number(a.balance || 0) - Number(a.previous || 0);
+  // Colour by impact: a falling debt is good. Spending from a cash account
+  // isn't bad news, so cash drops stay neutral.
+  const isGood = a.kind === "debt" ? delta < 0 : delta > 0;
+  const neutralDrop = a.kind === "asset" && delta < 0 && isCash(a);
+  const cls = delta === 0 ? "flat" : isGood ? "up" : neutralDrop ? "flat" : "down";
+  const text = delta === 0 ? "No change" : `${delta > 0 ? "+" : MINUS}${money(Math.abs(delta))}`;
+  return { cls, text };
+}
+
+function AccountRow({ a, firstMonth, onOpen }) {
+  const d = a.noPrevious ? null : deltaFor(a);
+  return (
+    <button type="button" className="acc-row" onClick={() => onOpen(a)} aria-label={`${a.name}, ${money(a.balance)}. Open account`}>
+      <span className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`}><AppIcon icon={a.icon} fallback={a.kind==="debt" ? "💳" : "💼"} /></span>
+      <span className="acc-row-main">
+        <strong>{a.name}</strong>
+        {d ? <span className={`acc-delta ${d.cls}`}>{d.text}</span> : !firstMonth && <span className="acc-delta flat">New this month</span>}
+      </span>
+      <span className="acc-row-balance">{money(a.balance)}</span>
+      <ChevronRight className="acc-row-chev" size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
+function AccountInputRow({ a, refLabel, onBalance, onSame, onOpen, monthKey }) {
+  const hasRef = a.refBalance !== null;
+  const same = hasRef && Number(a.balance || 0) === a.refBalance;
+  return (
+    <div className={`acc-row editing ${a.reviewed ? "reviewed" : ""}`}>
+      <button type="button" className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`} onClick={() => onOpen(a)} aria-label={`Open ${a.name}`}>
+        <AppIcon icon={a.icon} fallback={a.kind==="debt" ? "💳" : "💼"} />
+      </button>
+      <strong className="acc-edit-name">{a.name}</strong>
+      <BalanceInput value={a.balance} onChange={v => onBalance(a.id, v)} label={`${a.name} balance for ${monthLabel(monthKey)}`} />
+      <span className="acc-ref">
+        {!hasRef ? (
+          <span>New account</span>
+        ) : a.reviewed ? (
+          <span className="acc-done"><Check size={13} strokeWidth={3} aria-hidden="true" />{same ? `Same as ${refLabel}` : `Updated · was ${money(a.refBalance)}`}</span>
+        ) : (
+          <>
+            <span>{refLabel === "last month" ? "Was" : `${refLabel}:`} {money(a.refBalance)}</span>
+            <button type="button" className="acc-same" onClick={() => onSame(a.id)}>Same as {refLabel}</button>
+          </>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -453,4 +384,3 @@ export function DonutCard({ title, kind, accounts }) {
     </Card>
   );
 }
-

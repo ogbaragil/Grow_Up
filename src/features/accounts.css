@@ -1,0 +1,162 @@
+/* ── Accounts page ──────────────────────────────────────────────────────────
+   Scoped to .acc-* so it never touches other screens. The app's global
+   input/card rules use !important, so a few overrides here have to as well.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.acc-page {
+  --acc-soft: #F8F6F1;
+  --acc-track: rgba(16, 18, 20, .08);
+  --acc-graphite: #15181D;
+  padding-bottom: 120px; /* the + button never covers the last row */
+}
+:root[data-theme="dark"] .acc-page {
+  --acc-soft: rgba(255, 255, 255, .05);
+  --acc-track: rgba(255, 255, 255, .10);
+  --acc-graphite: #2A3244;
+}
+
+/* Actions under the month bar */
+.acc-actions { display: flex; align-items: center; gap: 8px; margin: 12px 0 14px; min-height: 42px; }
+.acc-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 42px; padding: 0 16px; border-radius: 999px;
+  font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+}
+.acc-btn-primary { background: var(--green); color: #fff; }
+.acc-btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.acc-btn.small { height: 36px; padding: 0 14px; font-size: 14px; }
+.acc-save { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.acc-save.saved { color: var(--green); }
+
+/* "Time to update November" */
+.acc-prompt {
+  background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+  padding: 16px 18px; margin: 0 0 14px;
+}
+.acc-prompt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.acc-prompt-head strong { font-size: 18px; font-weight: 850; letter-spacing: -.02em; }
+.acc-prompt-head span { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.acc-progress { height: 6px; border-radius: 99px; background: var(--acc-track); margin: 10px 0; overflow: hidden; }
+.acc-progress i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .3s ease; }
+.acc-prompt p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.acc-prompt.done .acc-prompt-head strong { color: var(--green); }
+
+/* Past month with nothing saved: inline, never a popup */
+.acc-inline-card {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 14px 16px; margin: 0 0 14px; color: var(--muted);
+}
+.acc-inline-card > div { flex: 1; min-width: 0; }
+.acc-inline-card strong { display: block; color: var(--text); font-size: 15px; font-weight: 800; }
+.acc-inline-card p { margin: 2px 0 0; font-size: 13px; }
+.acc-hint { margin: 0 0 14px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+
+/* Asset and debt cards */
+.acc-group.card { padding: 0 !important; overflow: hidden; margin-bottom: 14px; }
+.acc-group header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 8px; }
+.acc-group h2 { margin: 0; font-size: 22px; font-weight: 850; letter-spacing: -.02em; }
+.acc-group h2 small { font-size: 15px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+.acc-group header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.acc-group-total { font-size: 18px; font-weight: 850; letter-spacing: -.02em; white-space: nowrap; padding-top: 3px; }
+.acc-empty { margin: 0; padding: 4px 18px 18px; font-size: 14px; color: var(--muted); }
+
+.acc-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 13px 18px; border-top: 1px solid var(--line);
+  text-align: left; color: var(--text);
+}
+button.acc-row:active { background: var(--acc-soft); }
+.acc-row .round-icon { width: 44px; height: 44px; border-radius: 14px; font-size: 21px; flex: 0 0 auto; }
+.acc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.acc-row-main > strong { font-size: 16px; font-weight: 850; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-delta { font-size: 13px; font-weight: 800; }
+.acc-delta.up { color: var(--green); }
+.acc-delta.down { color: var(--red); }
+.acc-delta.flat { color: var(--muted); }
+.acc-row-balance { font-size: 16px; font-weight: 850; white-space: nowrap; }
+.acc-row-chev { color: var(--muted); flex: 0 0 auto; margin-left: -4px; }
+
+/* Update mode: icon | name | input, then last month's figure across the row */
+.acc-row.editing {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas: "icon name input" "icon ref ref";
+  align-items: center; column-gap: 12px; row-gap: 6px;
+}
+.acc-row.editing .round-icon { grid-area: icon; align-self: start; }
+.acc-edit-name { grid-area: name; font-size: 16px; font-weight: 850; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-row.editing input.acc-input { grid-area: input; }
+.acc-ref { grid-area: ref; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.acc-same {
+  height: 30px; padding: 0 12px; border-radius: 999px;
+  background: var(--acc-soft); border: 1px solid var(--line);
+  font-size: 13px; font-weight: 750; color: var(--text); white-space: nowrap;
+}
+.acc-done { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-weight: 750; }
+.acc-page input.acc-input {
+  width: 124px !important; height: 44px !important;
+  padding: 0 12px !important; border-radius: 14px !important;
+  text-align: right; font-size: 16px !important; font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+}
+.acc-row.reviewed input.acc-input { border-color: rgba(47, 143, 91, .35) !important; }
+
+/* Totals */
+.acc-totals.card { padding: 4px 18px !important; margin-bottom: 14px; }
+.acc-totals button {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--text);
+}
+.acc-totals button:last-child { border-bottom: 0; }
+.acc-totals span { flex: 1; font-size: 15px; color: var(--muted); }
+.acc-totals strong { font-size: 18px; font-weight: 850; letter-spacing: -.02em; }
+.acc-totals svg { color: var(--muted); flex: 0 0 auto; }
+.acc-totals .net span { color: var(--text); font-weight: 850; }
+.acc-totals .net strong { font-size: 20px; color: var(--green); }
+.acc-totals .net strong.neg { color: var(--red); }
+
+/* Month note: one quiet row that opens on tap */
+.acc-note {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px 16px; text-align: left; color: var(--muted); font-size: 14px; font-weight: 650;
+}
+.acc-note > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-note > span.has-note { color: var(--text); }
+.acc-note.open { display: block; }
+.acc-note-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.acc-note-head span { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--text); }
+.acc-note-head button { font-weight: 800; color: var(--green); }
+.acc-note textarea {
+  width: 100%; min-height: 84px; resize: vertical;
+  border-radius: 14px; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text);
+  background: var(--acc-soft); border: 1px solid var(--line);
+}
+
+/* Free plan usage now sits under the cards */
+.acc-page .free-usage-row { margin: 0 0 14px; }
+
+/* Account sheet extras (EditorModal) */
+.acct-sheet-actions { display: grid; gap: 8px; margin-top: 12px; }
+.acct-sheet-actions .acct-close {
+  height: 48px; border-radius: 14px; font-weight: 800; color: var(--text);
+  background: var(--acc-soft, #F8F6F1); border: 1px solid var(--line);
+}
+.acct-sheet-actions .acct-delete { height: 44px; font-weight: 750; color: var(--red); }
+.acct-sheet-actions small { font-size: 12.5px; line-height: 1.4; color: var(--muted); text-align: center; }
+
+/* Dark mode */
+:root[data-theme="dark"] .acc-prompt,
+:root[data-theme="dark"] .acc-inline-card,
+:root[data-theme="dark"] .acc-note,
+:root[data-theme="dark"] .acc-btn-ghost { background: rgba(17, 26, 44, .94); border-color: rgba(255, 255, 255, .08); }
+:root[data-theme="dark"] .acc-page input.acc-input,
+:root[data-theme="dark"] .acc-note textarea {
+  background: rgba(255, 255, 255, .06) !important; color: var(--text) !important; border-color: rgba(255, 255, 255, .12) !important;
+}
+:root[data-theme="dark"] .acc-row-main > strong,
+:root[data-theme="dark"] .acc-edit-name,
+:root[data-theme="dark"] .acc-group h2 { color: var(--text) !important; }
+
+/* Confirm dialog: destructive confirm (Delete account) */
+.confirm-modal .primary.confirm-danger { background: var(--red) !important; color: #fff !important; }
