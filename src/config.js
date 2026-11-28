@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabaseClient";
 
 export const SUPPORT_EMAIL = "support@ogbara.com.au";
 
@@ -14,6 +14,16 @@ export const STRIPE_PRICES = {
   monthly: import.meta.env.VITE_STRIPE_PRICE_MONTHLY || "price_1TeUDkHnS0FyPv2zI0oBKPEj",  // A$3.99/month
   annual:  import.meta.env.VITE_STRIPE_PRICE_ANNUAL  || "price_1TeUFAHnS0FyPv2z8H92AS7S",  // A$39.99/year
 };
+// ── Edge function URL slugs ───────────────────────────────────────────────
+// The URL slug of a deployed Supabase function can differ from the folder name
+// and from the name shown in the dashboard. create-checkout-session is
+// deployed at /functions/v1/swift-worker, for example. Check each function's
+// URL in Supabase → Edge Functions and set the env var if a slug differs.
+export const EDGE_FUNCTIONS = {
+  checkout: import.meta.env.VITE_FN_CHECKOUT || "swift-worker",
+  portal:   import.meta.env.VITE_FN_PORTAL   || "create-portal-session",
+};
+
 export const PRO_LIMITS = { accounts: 6, goals: 2, transactions: 5, snapshotMonths: 3 };
 export const PRO_FEATURES = [
   "Unlimited accounts, goals & cash flow items",
@@ -50,28 +60,48 @@ export async function createCheckoutSession(plan, session) {
   }
 }
 
+// Opens a Stripe billing portal session.
+// Returns { url } on success, or { url: null, reason } where reason is one of:
+//   "not_signed_in"   – no session
+//   "not_deployed"    – Supabase has no function at EDGE_FUNCTIONS.portal (gateway 404)
+//   "no_customer"     – the user has no Stripe customer (Pro not bought via web checkout)
+//   "managed_by_store"– the subscription is billed by Apple / Google
+//   "error"           – anything else
 export async function createPortalSession(session) {
-  if (!supabase || !session) return null;
+  if (!supabase || !session || !SUPABASE_URL) return { url: null, reason: "not_signed_in" };
   try {
     const { data: { session: freshSession } } = await supabase.auth.getSession();
     const token = freshSession?.access_token;
-    if (!token) return null;
+    if (!token) return { url: null, reason: "not_signed_in" };
 
-    const { data, error } = await supabase.functions.invoke("create-portal-session", {
-      headers: { Authorization: `Bearer ${token}` },
+    // Plain fetch (not functions.invoke) so we can read the status and body
+    // of non-2xx responses and tell a missing function from a missing customer.
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTIONS.portal}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        apikey: SUPABASE_ANON_KEY,
+      },
+      body: "{}",
     });
 
-    if (error) {
-      console.error("Portal function error:", error);
-      return null;
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+
+    if (res.ok && data?.url) return { url: data.url };
+    if (data?.code === "no_customer") return { url: null, reason: "no_customer" };
+    if (data?.code === "managed_by_store") return { url: null, reason: "managed_by_store", provider: data.provider };
+    // The Supabase gateway answers 404 { code: "NOT_FOUND", message: "Requested function was not found" }
+    // when nothing is deployed at that slug. Older deploys of our function
+    // answered 404 "No subscription on file" for a missing customer.
+    if (res.status === 404) {
+      const msg = String(data?.message || data?.error || "").toLowerCase();
+      if (msg.includes("no subscription")) return { url: null, reason: "no_customer" };
+      return { url: null, reason: "not_deployed" };
     }
-    if (data?.error) {
-      console.error("Portal session error:", data.error, data.detail);
-      return null;
-    }
-    return data?.url || null;
-  } catch (err) {
-    console.error("Portal error:", err);
-    return null;
+    return { url: null, reason: "error" };
+  } catch {
+    return { url: null, reason: "error" };
   }
 }
