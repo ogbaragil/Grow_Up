@@ -12,7 +12,8 @@ export function ScreenTitle({ title, sub, setMenuOpen, back, action }) {
         {sub && <p>{sub}</p>}
       </div>
       {action && <div className="screen-title-action">{action}</div>}
-      <button className="mini-menu-btn" onClick={() => setMenuOpen?.(true)} aria-label="Open menu"><Menu size={22}/></button>
+      {/* Pages opened with Back (History) only offer Back, like the other overlays. */}
+      {!back && <button className="mini-menu-btn" onClick={() => setMenuOpen?.(true)} aria-label="Open menu"><Menu size={22}/></button>}
     </section>
   );
 }

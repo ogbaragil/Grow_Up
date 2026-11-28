@@ -122,7 +122,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
   useScrollLock(true);
   const item = editor.item || {};
   const isNew = !item.id;
-  const [presetPicked, setPresetPicked] = useState(!isNew);
+  const [presetPicked, setPresetPicked] = useState(!isNew || !!editor.prefilled);
 
   // Free tier limit check — block before showing form for new items
   if (isNew && !isPro) {
