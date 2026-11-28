@@ -28,7 +28,7 @@ export const PRO_LIMITS = { accounts: 6, goals: 2, transactions: 5, snapshotMont
 export const PRO_FEATURES = [
   "Unlimited accounts, goals & cash flow items",
   "Wealth Timeline & scenarios",
-  "Insights on what drives your wealth",
+  "Insights: what changed, why, and what to do next",
   "Compound Wealth calculator",
 ];
 

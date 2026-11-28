@@ -517,10 +517,8 @@ export function App() {
           <WealthTimelinePage state={activeState} setState={setState} setMenuOpen={setMenuOpen} setTimelineOpen={setTimelineOpen} setCompoundOpen={setCompoundOpen} openCompoundFor={openCompoundFor} setEditor={demoMode ? null : setEditor} setTab={setTab} />
         ) : timelineOpen && !isPro ? (
           <WealthTimelinePage state={activeState} setTimelineOpen={setTimelineOpen} readOnly showUpgrade={showUpgrade} />
-        ) : insightsOpen && isPro ? (
-          <InsightsPage state={activeState} totals={totals} setMenuOpen={setMenuOpen} setInsightsOpen={setInsightsOpen} />
-        ) : insightsOpen && !isPro ? (
-          <>{setInsightsOpen(false)}{showUpgrade("insights")}</>
+        ) : insightsOpen ? (
+          <InsightsPage state={activeState} setInsightsOpen={setInsightsOpen} setTab={setTab} setHistoryMetric={setHistoryMetric} isPro={isPro} showUpgrade={showUpgrade} />
         ) : compoundOpen && isPro ? (
           <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={demoMode ? () => {} : setState} totals={totals} setEditor={demoMode ? null : setEditor} target={compoundTarget} />
         ) : compoundOpen && !isPro ? (
