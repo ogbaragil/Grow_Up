@@ -354,7 +354,9 @@ function welcomeEmailHtml() {
   `;
 }
 
-// ── Daily update email (goals + net worth, plus bills when due) ──────────
+// ── Daily update email (goals, plus bills when due) ──────────────────────
+// Privacy rule (Gilbert): no net worth figure ever leaves the app by email,
+// so this email has no net worth card and never shows a net worth goal's amounts.
 // Table-based with inline styles so it renders in Gmail, Outlook and Apple Mail.
 function esc(value: unknown) {
   return String(value ?? "")
@@ -362,45 +364,10 @@ function esc(value: unknown) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function prevMonthKey(key: string) {
-  const [y, m] = key.split("-").map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-// Opening balances (signed) of accounts first seen with a balance in `toKey`:
-// an account added this month isn't growth or a loss, so "over last month"
-// leaves it out. Same rule as the app's src/lib/newAccounts.js.
-function newAccountsNet(state: any, toKey: string) {
-  const months: Record<string, any[]> = {};
-  for (const [key, snap] of Object.entries(state?.monthSnapshots || {}) as [string, any][]) {
-    if (snap?.accounts?.length) months[key] = snap.accounts;
-  }
-  if (!months[toKey] && (state?.accounts || []).length) months[toKey] = state.accounts;
-  const keys = Object.keys(months).sort();
-  if (!months[toKey] || keys[0] === toKey) return 0;
-  const seen = new Set<string>();
-  for (const key of keys) {
-    if (key >= toKey) break;
-    for (const a of months[key]) if (a?.id && Number(a.balance || 0) !== 0) seen.add(a.id);
-  }
-  return months[toKey]
-    .filter((a: any) => a?.id && Number(a.balance || 0) !== 0 && !seen.has(a.id))
-    .reduce((sum: number, a: any) => sum + (a.kind === "debt" ? -1 : 1) * Number(a.balance || 0), 0);
-}
-
-function netWorthSummary(state: any) {
-  const latest = latestDashboardState(state);
-  const totals = computeTotals(latest);
-  const prev = latest?.monthSnapshots?.[prevMonthKey(latest.selectedMonth)];
-  const prevNet = prev
-    ? Number(prev.net ?? (Number(prev.assets || 0) - Number(prev.debts || 0)))
-    : null;
-  return { ...totals, change: prevNet === null ? null : totals.net - prevNet - newAccountsNet(latest, latest.selectedMonth) };
-}
-
 function goalDetail(calc: any, currency: string) {
   if (calc.progress >= 100) return "Goal reached";
+  // A net worth goal's dollar amounts would give away net worth: show no figures.
+  if (calc.goalType === "netWorth") return "Open Grow UP to see the details";
   if (calc.goalType === "debtPayoff") return `${money(calc.remaining, currency)} left to pay`;
   if (calc.target > 0) return `${money(calc.remaining, currency)} to go of ${money(calc.target, currency)}`;
   return "Set a target in the app to track this";
@@ -423,10 +390,9 @@ function dailyUpdateHtml(opts: {
   firstName: string;
   due: any[];
   goalRows: any[];
-  summary: { net: number; assets: number; debts: number; change: number | null } | null;
   currency: string;
 }) {
-  const { firstName, due, goalRows, summary, currency } = opts;
+  const { firstName, due, goalRows, currency } = opts;
   const font = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
   const today = new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 
@@ -439,21 +405,6 @@ function dailyUpdateHtml(opts: {
 
   const label = (text: string) =>
     `<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A8D8B;margin:0 0 10px">${text}</div>`;
-
-  const netCard = summary ? `
-    <tr><td style="padding:0 0 14px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#15181D;background-image:linear-gradient(135deg,#15181D 0%,#23272F 100%);border-radius:22px">
-        <tr><td style="padding:22px 24px">
-          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)">Net worth</div>
-          <div style="font-size:36px;line-height:1.1;font-weight:900;letter-spacing:-.04em;color:#FFFFFF;margin:6px 0 4px">${money(summary.net, currency)}</div>
-          <div style="font-size:13px;font-weight:700;color:${summary.change === null ? "rgba(255,255,255,.6)" : summary.change >= 0 ? "#86EFAC" : "#FCA5A5"}">
-            ${summary.change === null
-              ? `${money(summary.assets, currency)} assets · ${money(summary.debts, currency)} debt`
-              : `${summary.change >= 0 ? "+" : "−"}${money(Math.abs(summary.change), currency)} over last month`}
-          </div>
-        </td></tr>
-      </table>
-    </td></tr>` : "";
 
   const billRows = due.map(({ txn, days }: any, i: number) => {
     const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
@@ -508,7 +459,6 @@ function dailyUpdateHtml(opts: {
           <div style="font-size:26px;line-height:1.15;font-weight:900;letter-spacing:-.04em;color:#101214;margin:6px 0 2px">${firstName ? `Hi ${esc(firstName)},` : "Hi there,"} here's your update</div>
           <div style="font-size:14px;color:#8A8D8B;font-weight:600">${today}</div>
         </td></tr>
-        ${netCard}
         ${billsCard}
         ${goalsCard}
         <tr><td style="padding:6px 0 0">
@@ -702,7 +652,6 @@ serve(async () => {
         firstName,
         due: dueTransactions,
         goalRows,
-        summary: wantsDaily || includeGoals ? netWorthSummary(state) : null,
         currency,
       })
     );
