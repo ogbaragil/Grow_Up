@@ -1,6 +1,7 @@
 import { getCurrentAge } from "../lib/user";
 import { CURRENCY_OPTIONS, currencySign, money } from "../lib/money";
 import React, { useMemo, useState } from "react";
+import { ArrowRight, Check, ChevronLeft, CreditCard, Flame, House, Minus, PiggyBank, Plus, ShieldCheck, Target, TrendingUp, Wallet, X, Zap } from "lucide-react";
 import { safeId } from "../state/normalize";
 import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
@@ -32,6 +33,13 @@ const CURRENCY_FLAGS = {
 };
 
 const num = (v) => Math.max(0, Number(v) || 0);
+
+const GOAL_ICONS = { debt: Zap, savings: ShieldCheck, house: House, invest: TrendingUp, fire: Flame };
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const BIRTH_YEARS = (() => {
+  const now = new Date().getFullYear();
+  return Array.from({ length: 76 }, (_, i) => now - 15 - i); // ages ~15 to ~90
+})();
 
 export function InfoBadge({ tip }) {
   // Hover shows the tooltip on desktop; tap/focus toggles it on touch devices.
@@ -69,6 +77,14 @@ export function OnboardingWizard({ state, setState, onComplete }) {
   });
 
   const set = (k, v) => setProfile(p => ({ ...p, [k]: v }));
+  // Month and year are picked separately; profile.birth ("YYYY-MM") is only
+  // set once both are chosen.
+  const [birthMonth, setBirthMonth] = useState(() => (profile.birth || "").slice(5, 7));
+  const [birthYear, setBirthYear] = useState(() => (profile.birth || "").slice(0, 4));
+  const setBirth = (m, y) => {
+    setBirthMonth(m); setBirthYear(y);
+    set("birth", m && y ? `${y}-${m}` : "");
+  };
   const setExpense = (i, k, v) => setProfile(p => {
     const expenses = [...p.expenses];
     expenses[i] = { ...expenses[i], [k]: v };
@@ -217,99 +233,132 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     onComplete();
   };
 
-  const progressPct = Math.round(((step + 1) / SCREENS) * 100);
-  const screenProps = { total: SCREENS, progress: progressPct };
+  const sign = currencySign(profile.currency);
+  const fmt = (n) => money(n, profile.currency);
+  const screenProps = { total: SCREENS };
 
-  // ── Step 0 — Welcome + name + age ──
-  if (step === 0) return (
-    <WizardScreen {...screenProps} step={0} onBack={null} onNext={next} nextLabel="Let's go →" nextDisabled={retirementTooLow}>
-      <div className="wizard-hero">
-        <div className="wizard-logo">🌱</div>
-        <h1>Welcome to Grow UP</h1>
-        <p>A couple of minutes and your personalised financial picture is ready.</p>
-      </div>
-      <label className="wizard-label">What should we call you?
-        <input className="wizard-input" placeholder="First name" value={profile.firstName} onChange={e => set("firstName", e.target.value)} />
-      </label>
-      <div className="wizard-row">
-        <label className="wizard-label">Birth month &amp; year{currentAge != null ? <span className="wizard-hint"> · age {currentAge}</span> : null}
-          <input className="wizard-input" type="month" value={profile.birth || ""} max={new Date().toISOString().slice(0, 7)} onChange={e => set("birth", e.target.value)} />
-        </label>
-        <label className="wizard-label">Desired retirement age
-          <input className="wizard-input" type="number" placeholder="e.g. 65" value={profile.retirementAge} onChange={e => set("retirementAge", e.target.value)} min={currentAge != null ? currentAge + 1 : 40} max="99" />
-        </label>
-      </div>
-      {retirementTooLow && <p className="wizard-error">Retirement age needs to be above your current age ({currentAge}).</p>}
-    </WizardScreen>
-  );
+  // ── Step 0 — Welcome + name + birth + retirement age ──
+  if (step === 0) {
+    const yearsToRetire = currentAge != null ? Number(profile.retirementAge) - currentAge : null;
+    const minRetire = currentAge != null ? currentAge + 1 : 30;
+    const bumpRetire = (d) => set("retirementAge", Math.min(85, Math.max(minRetire, (Number(profile.retirementAge) || 65) + d)));
+    return (
+      <WizardScreen {...screenProps} step={0} onNext={next} nextLabel="Let's go" nextDisabled={retirementTooLow}>
+        <div className="ob-hero">
+          <img className="ob-logo" src="/icons/growup-logo.png" alt="Grow UP" />
+          <h1>Welcome to Grow UP</h1>
+          <p>Two minutes to your personal financial picture.</p>
+        </div>
+
+        <div className="ob-card ob-form">
+          <label className="ob-field">
+            <span className="ob-label">What should we call you?</span>
+            <input className="ob-input" placeholder="First name" autoComplete="given-name" value={profile.firstName} onChange={e => set("firstName", e.target.value)} />
+          </label>
+
+          <div className="ob-field">
+            <span className="ob-label" id="ob-born">Born {currentAge != null && <em>· age {currentAge}</em>}</span>
+            <div className="ob-row" role="group" aria-labelledby="ob-born">
+              <select className="ob-input ob-select" aria-label="Birth month" value={birthMonth} onChange={e => setBirth(e.target.value, birthYear)}>
+                <option value="">Month</option>
+                {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
+              </select>
+              <select className="ob-input ob-select" aria-label="Birth year" value={birthYear} onChange={e => setBirth(birthMonth, e.target.value)}>
+                <option value="">Year</option>
+                {BIRTH_YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="ob-field">
+            <span className="ob-label" id="ob-retire">I'd like to retire at</span>
+            <div className="ob-stepper" role="group" aria-labelledby="ob-retire">
+              <button type="button" aria-label="Retire earlier" onClick={() => bumpRetire(-1)}><Minus size={18} /></button>
+              <strong aria-live="polite">{profile.retirementAge || 65}</strong>
+              <button type="button" aria-label="Retire later" onClick={() => bumpRetire(1)}><Plus size={18} /></button>
+            </div>
+            <small className={`ob-hint${retirementTooLow ? " bad" : ""}`}>
+              {retirementTooLow
+                ? `Pick an age above ${currentAge}.`
+                : yearsToRetire != null
+                  ? `That's ${yearsToRetire} ${yearsToRetire === 1 ? "year" : "years"} from now.`
+                  : "Add your birth year to see how far away that is."}
+            </small>
+          </div>
+        </div>
+
+        <div className="ob-dark-card ob-preview" aria-hidden="true">
+          <p className="ob-eyebrow light">What you'll get</p>
+          <ul>
+            <li><span><TrendingUp size={16} /></span>Your net worth, tracked month by month</li>
+            <li><span><Target size={16} /></span>Goals that update themselves</li>
+            <li><span><Flame size={16} /></span>Your FIRE number and 10-year outlook</li>
+          </ul>
+        </div>
+      </WizardScreen>
+    );
+  }
 
   // ── Step 1 — Currency ──
   if (step === 1) return (
-    <WizardScreen {...screenProps} step={1} onBack={back} onNext={next} nextLabel="Continue →">
-      <h2 className="wizard-question">What currency do you use?</h2>
-      <p className="wizard-sub">All your balances will display in this currency.</p>
-      <div className="wizard-currency-grid">
-        {CURRENCY_OPTIONS.map(([code, name]) => (
-          <button key={code} type="button"
-            className={"wizard-currency-option" + (profile.currency === code ? " selected" : "")}
-            onClick={() => set("currency", code)}>
-            <span className="wizard-currency-flag">{CURRENCY_FLAGS[code] || "💱"}</span>
-            <strong>{code}</strong>
-            <small>{name}</small>
-            {profile.currency === code && <span className="wizard-check">✓</span>}
-          </button>
-        ))}
+    <WizardScreen {...screenProps} step={1} onBack={back} onNext={next}>
+      <StepHead eyebrow="Currency" title="Which currency do you use?" sub="Every balance and goal will show in this currency." />
+      <div className="ob-currency-grid">
+        {CURRENCY_OPTIONS.map(([code, name]) => {
+          const selected = profile.currency === code;
+          return (
+            <button key={code} type="button" aria-pressed={selected}
+              className={`ob-currency${selected ? " selected" : ""}`}
+              onClick={() => set("currency", code)}>
+              <span className="ob-flag" aria-hidden="true">{CURRENCY_FLAGS[code] || "💱"}</span>
+              <span className="ob-currency-text"><strong>{code}</strong><small>{name}</small></span>
+              {selected && <span className="ob-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
+            </button>
+          );
+        })}
       </div>
     </WizardScreen>
   );
 
   // ── Step 2 — Primary goal ──
   if (step === 2) return (
-    <WizardScreen {...screenProps} step={2} onBack={back} onNext={next} nextLabel="Continue →" nextDisabled={!profile.primaryGoal}>
-      <h2 className="wizard-question">What's your main financial focus right now?</h2>
-      <p className="wizard-sub">Pick one — you can add more goals later.</p>
-      <div className="wizard-goal-options">
-        {PRIMARY_GOAL_OPTIONS.map(opt => (
-          <button
-            key={opt.value}
-            type="button"
-            className={`wizard-goal-option ${profile.primaryGoal === opt.value ? "selected" : ""}`}
-            onClick={() => set("primaryGoal", opt.value)}
-          >
-            <span className="wizard-goal-icon">{opt.icon}</span>
-            <div>
-              <strong>{opt.label}</strong>
-              <small>{opt.sub}</small>
-            </div>
-            {profile.primaryGoal === opt.value && <span className="wizard-check">✓</span>}
-          </button>
-        ))}
+    <WizardScreen {...screenProps} step={2} onBack={back} onNext={next} nextDisabled={!profile.primaryGoal}>
+      <StepHead eyebrow="Your focus" title="What matters most right now?" sub="Pick one. You can add more goals later." />
+      <div className="ob-options">
+        {PRIMARY_GOAL_OPTIONS.map(opt => {
+          const selected = profile.primaryGoal === opt.value;
+          const Icon = GOAL_ICONS[opt.value] || Target;
+          return (
+            <button key={opt.value} type="button" aria-pressed={selected}
+              className={`ob-option tone-${opt.value}${selected ? " selected" : ""}`}
+              onClick={() => set("primaryGoal", opt.value)}>
+              <span className="ob-option-icon" aria-hidden="true"><Icon size={20} /></span>
+              <span className="ob-option-text"><strong>{opt.label}</strong><small>{opt.sub}</small></span>
+              <span className="ob-radio" aria-hidden="true">{selected && <Check size={13} strokeWidth={3} />}</span>
+            </button>
+          );
+        })}
       </div>
     </WizardScreen>
   );
 
   // ── Step 3 — Income ──
   if (step === 3) return (
-    <WizardScreen {...screenProps} step={3} onBack={back} onNext={next} nextLabel="Continue →">
-      <h2 className="wizard-question">What's your monthly take-home income?</h2>
-      <p className="wizard-sub">After tax. We'll pre-fill Cash Flow with this — you can refine it later.</p>
-      <div className="wizard-amount-wrap">
-        <span className="wizard-currency">{currencySign(profile.currency)}</span>
-        <input
-          className="wizard-input large"
-          type="number"
-          min="0"
-          placeholder="e.g. 5000"
-          value={profile.income}
-          onChange={e => set("income", e.target.value)}
-        />
-        <span className="wizard-per">/mo</span>
+    <WizardScreen {...screenProps} step={3} onBack={back} onNext={next} onSkip={next}>
+      <StepHead eyebrow="Income" title="What's your monthly take-home pay?" sub="After tax. Rough is fine." />
+      <div className="ob-card ob-amount-card">
+        <label className="ob-amount">
+          <span className="ob-amount-sign">{sign}</span>
+          <input className="ob-amount-input" type="number" inputMode="decimal" min="0" placeholder="5,000"
+            aria-label="Monthly take-home income" value={profile.income} onChange={e => set("income", e.target.value)} />
+        </label>
+        <span className="ob-pill">per month</span>
       </div>
-      <button type="button" className="wizard-skip" onClick={next}>Skip for now</button>
+      <p className="ob-note"><Wallet size={16} aria-hidden="true" />We'll add this to Cash Flow as your salary. You can change it any time.</p>
     </WizardScreen>
   );
 
-  // ── Step 4 — Expenses (chip-first: tap a chip to add a row) ──
+  // ── Step 4 — Expenses ──
   if (step === 4) {
     // Income + expenses all become cash flow items, so keep the total within
     // the free plan's limit rather than creating more items than it allows.
@@ -328,65 +377,51 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     const removeExpense = (i) => setProfile(prev => ({ ...prev, expenses: prev.expenses.filter((_, idx) => idx !== i) }));
 
     return (
-      <WizardScreen {...screenProps} step={4} onBack={back} onNext={next} nextLabel="Continue →">
-        <h2 className="wizard-question">What are your biggest monthly expenses?</h2>
-        <p className="wizard-sub">Tap to add your top 3 — rough amounts are fine. These unlock your FIRE number and spending chart.</p>
+      <WizardScreen {...screenProps} step={4} onBack={back} onNext={next} onSkip={next}>
+        <StepHead eyebrow="Spending" title="Your biggest monthly costs" sub="Tap your top three and add rough amounts. They power your FIRE number." />
 
-        <div className="wizard-expense-presets top">
+        <div className="ob-chips">
           {COMMON_EXPENSE_PRESETS.map(p => {
             const used = usedNames.has(p.name);
             return (
-              <button
-                key={p.name}
-                type="button"
-                className={`quickadd-chip small${used ? " used" : ""}${atCap && !used ? " capped" : ""}`}
+              <button key={p.name} type="button"
+                className={`ob-chip${used ? " used" : ""}`}
                 disabled={used || atCap}
-                onClick={() => addPreset(p)}
-              >{p.icon} {p.name}</button>
+                onClick={() => addPreset(p)}>
+                <span aria-hidden="true">{used ? <Check size={14} strokeWidth={3} /> : p.icon}</span>{p.name}
+              </button>
             );
           })}
-          <button type="button" className={`quickadd-chip small${atCap ? " capped" : ""}`} disabled={atCap} onClick={addCustom}>＋ Add your own</button>
+          <button type="button" className="ob-chip ghost" disabled={atCap} onClick={addCustom}><Plus size={14} aria-hidden="true" />Other</button>
         </div>
-
-        {profile.expenses.map((exp, i) => (
-          <div key={i} className="wizard-expense-row">
-            <span className="wizard-expense-icon static">{exp.icon || "💳"}</span>
-            {exp.custom ? (
-              <input
-                className="wizard-input flex1"
-                placeholder="Expense name"
-                autoFocus
-                value={exp.name}
-                onChange={e => setExpense(i, "name", e.target.value)}
-              />
-            ) : (
-              <strong className="wizard-expense-name">{exp.name}</strong>
-            )}
-            <div className="wizard-amount-wrap small">
-              <span className="wizard-currency">{currencySign(profile.currency)}</span>
-              <input
-                className="wizard-input"
-                type="number"
-                inputMode="numeric"
-                min="0"
-                placeholder="0"
-                autoFocus={!exp.custom}
-                value={exp.amount}
-                onChange={e => setExpense(i, "amount", e.target.value)}
-              />
-            </div>
-            <button type="button" className="wizard-expense-remove" aria-label={`Remove ${exp.name || "expense"}`} onClick={() => removeExpense(i)}>×</button>
-          </div>
-        ))}
+        {atCap && <p className="ob-hint center">The free plan includes {PRO_LIMITS.transactions} cash flow items, including your income.</p>}
 
         {profile.expenses.length > 0 && (
-          <div className="wizard-total-row">
-            <span>Monthly total</span>
-            <strong>{money(derived.monthlyExpenses, profile.currency)}</strong>
+          <div className="ob-card ob-list">
+            {profile.expenses.map((exp, i) => (
+              <div key={i} className="ob-expense-row">
+                <span className="ob-tile" aria-hidden="true">{exp.icon || "💳"}</span>
+                {exp.custom ? (
+                  <input className="ob-inline-name" placeholder="Expense name" autoFocus value={exp.name}
+                    onChange={e => setExpense(i, "name", e.target.value)} />
+                ) : (
+                  <strong className="ob-row-name">{exp.name}</strong>
+                )}
+                <label className="ob-money">
+                  <span>{sign}</span>
+                  <input type="number" inputMode="decimal" min="0" placeholder="0" autoFocus={!exp.custom}
+                    aria-label={`${exp.name || "Expense"} per month`} value={exp.amount}
+                    onChange={e => setExpense(i, "amount", e.target.value)} />
+                </label>
+                <button type="button" className="ob-remove" aria-label={`Remove ${exp.name || "expense"}`} onClick={() => removeExpense(i)}><X size={16} /></button>
+              </div>
+            ))}
+            <div className="ob-total">
+              <span>Monthly total</span>
+              <strong>{fmt(derived.monthlyExpenses)}</strong>
+            </div>
           </div>
         )}
-
-        <button type="button" className="wizard-skip" onClick={next}>Skip for now</button>
       </WizardScreen>
     );
   }
@@ -403,111 +438,158 @@ export function OnboardingWizard({ state, setState, onComplete }) {
         tip: "The total value you want your investments to reach. Progress tracks your Investments balance automatically."
       } :
       profile.primaryGoal === "savings" ? {
-        label: `Emergency fund target${derived.monthlyExpenses > 0 ? ` (suggested: ${money(Math.round(derived.monthlyExpenses * 3), profile.currency)})` : ""}`,
-        tip: "A cash buffer for surprises. Three months of expenses is a common starting point — progress tracks your Savings balance."
+        label: "Emergency fund target",
+        hint: derived.monthlyExpenses > 0 ? `Suggested: ${fmt(Math.round(derived.monthlyExpenses * 3))}, three months of costs` : null,
+        tip: "A cash buffer for surprises. Three months of expenses is a common starting point. Progress tracks your Savings balance."
       } :
       null;
 
-    return (
-      <WizardScreen {...screenProps} step={5} onBack={back} onNext={next} nextLabel="Continue →">
-        <h2 className="wizard-question">Let's set up your net worth</h2>
-        <p className="wizard-sub">Rough balances are fine — your dashboard comes alive the moment you finish.</p>
+    const rows = [
+      { key: "cashBalance",   label: "Cash & savings",                    Icon: PiggyBank,  tone: "green" },
+      { key: "investBalance", label: "Investments & retirement",          Icon: TrendingUp, tone: "blue" },
+      { key: "debtBalance",   label: "Total debt",                        Icon: CreditCard, tone: "red",
+        hint: profile.primaryGoal === "debt" ? "Powers your debt-free goal" : "Loans, cards, mortgage" },
+    ];
 
-        <label className="wizard-label">🏦 Cash &amp; savings
-          <div className="wizard-amount-wrap small full">
-            <span className="wizard-currency">{currencySign(profile.currency)}</span>
-            <input className="wizard-input" type="number" min="0" placeholder="0" value={profile.cashBalance} onChange={e => set("cashBalance", e.target.value)} />
-          </div>
-        </label>
-        <label className="wizard-label">📈 Investments &amp; retirement funds
-          <div className="wizard-amount-wrap small full">
-            <span className="wizard-currency">{currencySign(profile.currency)}</span>
-            <input className="wizard-input" type="number" min="0" placeholder="0" value={profile.investBalance} onChange={e => set("investBalance", e.target.value)} />
-          </div>
-        </label>
-        <label className="wizard-label">💳 Total debt{profile.primaryGoal === "debt" ? <span className="wizard-hint"> · powers your debt-free goal</span> : null}
-          <div className="wizard-amount-wrap small full">
-            <span className="wizard-currency">{currencySign(profile.currency)}</span>
-            <input className="wizard-input" type="number" min="0" placeholder="0" value={profile.debtBalance} onChange={e => set("debtBalance", e.target.value)} />
-          </div>
-        </label>
+    return (
+      <WizardScreen {...screenProps} step={5} onBack={back} onNext={next} onSkip={next}>
+        <StepHead eyebrow="Net worth" title="What do you own and owe?" sub="Rough balances are fine. You can split them into accounts later." />
+
+        <div className="ob-dark-card ob-live-net" aria-live="polite">
+          <p className="ob-eyebrow light">Net worth today</p>
+          <strong className={derived.net < 0 ? "neg" : ""}>{fmt(derived.net)}</strong>
+          <span>{fmt(derived.assets)} assets · {fmt(derived.debts)} debt</span>
+        </div>
+
+        <div className="ob-card ob-list">
+          {rows.map(({ key, label, Icon, tone, hint }) => (
+            <label key={key} className="ob-balance-row">
+              <span className={`ob-tile tone-${tone}`} aria-hidden="true"><Icon size={18} /></span>
+              <span className="ob-row-text"><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+              <span className="ob-money">
+                <span>{sign}</span>
+                <input type="number" inputMode="decimal" min="0" placeholder="0" aria-label={label}
+                  value={profile[key]} onChange={e => set(key, e.target.value)} />
+              </span>
+            </label>
+          ))}
+        </div>
 
         {goalTargetMeta && (
-          <label className="wizard-label">🎯 {goalTargetMeta.label} <InfoBadge tip={goalTargetMeta.tip} />
-            <div className="wizard-amount-wrap small full">
-              <span className="wizard-currency">{currencySign(profile.currency)}</span>
-              <input className="wizard-input" type="number" min="0" placeholder="0" value={profile.goalTarget} onChange={e => set("goalTarget", e.target.value)} />
-            </div>
-          </label>
+          <div className="ob-card ob-list">
+            <label className="ob-balance-row">
+              <span className="ob-tile tone-gold" aria-hidden="true"><Target size={18} /></span>
+              <span className="ob-row-text">
+                <strong>{goalTargetMeta.label} <InfoBadge tip={goalTargetMeta.tip} /></strong>
+                {goalTargetMeta.hint && <small>{goalTargetMeta.hint}</small>}
+              </span>
+              <span className="ob-money">
+                <span>{sign}</span>
+                <input type="number" inputMode="decimal" min="0" placeholder="0" aria-label={goalTargetMeta.label}
+                  value={profile.goalTarget} onChange={e => set("goalTarget", e.target.value)} />
+              </span>
+            </label>
+          </div>
         )}
-
-        <button type="button" className="wizard-skip" onClick={next}>Skip for now</button>
       </WizardScreen>
     );
   }
 
   // ── Step 6 — Your financial picture (summary + finish) ──
-  const fmt = (n) => money(n, profile.currency);
   const hasAnything = derived.net !== 0 || derived.income > 0 || derived.monthlyExpenses > 0;
   return (
-    <WizardScreen {...screenProps} step={6} onBack={back} onNext={finish} nextLabel="Open my dashboard ✓">
-      <div className="wizard-hero">
-        <div className="wizard-logo">✨</div>
-        <h1>{profile.firstName ? `${profile.firstName}, here's` : "Here's"} your financial picture</h1>
-        <p>{hasAnything ? "Built from your answers — it's live on your dashboard the second you finish." : "Add balances and cash flow any time — your dashboard is ready when you are."}</p>
+    <WizardScreen {...screenProps} step={6} onBack={back} onNext={finish} nextLabel="Open my dashboard">
+      <StepHead eyebrow="All set" title={profile.firstName ? `${profile.firstName}, here's your starting point` : "Here's your starting point"}
+        sub={hasAnything ? "Built from your answers. It's live on your dashboard as soon as you continue." : "Add balances and cash flow any time. Your dashboard is ready when you are."} />
+
+      <div className="ob-dark-card ob-summary-hero">
+        <p className="ob-eyebrow light">Net worth today</p>
+        <strong>{fmt(derived.net)}</strong>
+        {derived.debts > 0 && <span>{fmt(derived.assets)} assets · {fmt(derived.debts)} debt</span>}
+        {hasAnything && derived.projected > Math.max(0, derived.net) && (
+          <svg className="ob-spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="obSparkFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="rgba(134,239,172,.28)" />
+                <stop offset="100%" stopColor="rgba(134,239,172,0)" />
+              </linearGradient>
+            </defs>
+            <path d={`${PROJECTION_PATH} L300,70 L0,70 Z`} fill="url(#obSparkFill)" />
+            <path d={PROJECTION_PATH} fill="none" stroke="#86efac" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+        )}
       </div>
 
-      <div className="wizard-summary-grid">
-        <div className="wizard-summary-card hero">
-          <small>Net worth today</small>
-          <strong>{fmt(derived.net)}</strong>
-          {derived.debts > 0 && <span>{fmt(derived.assets)} assets · {fmt(derived.debts)} debt</span>}
-        </div>
-        <div className="wizard-summary-card">
+      <div className="ob-stats">
+        <div className="ob-stat">
           <small>Monthly surplus</small>
           <strong className={derived.surplus >= 0 ? "good" : "bad"}>{derived.income > 0 ? fmt(derived.surplus) : "—"}</strong>
-          <span>{derived.income > 0 ? "income minus expenses" : "add income to unlock"}</span>
+          <span>{derived.income > 0 ? "income minus costs" : "add income to unlock"}</span>
         </div>
-        <div className="wizard-summary-card">
+        <div className="ob-stat">
           <small>FIRE number</small>
           <strong>{derived.fireNumber > 0 ? fmt(derived.fireNumber) : "—"}</strong>
-          <span>{derived.fireNumber > 0 ? "25× your annual expenses" : "add expenses to unlock"}</span>
+          <span>{derived.fireNumber > 0 ? "25× yearly costs" : "add costs to unlock"}</span>
         </div>
-        <div className="wizard-summary-card">
+        <div className="ob-stat wide">
           <small>In 10 years*</small>
           <strong className="good">{hasAnything ? fmt(derived.projected) : "—"}</strong>
-          <span>at 7% growth, current habits</span>
+          <span>at 7% growth, if you keep your current habits</span>
         </div>
       </div>
-      {hasAnything && <p className="wizard-footnote">*A projection, not a promise — explore scenarios any time in the Compound calculator.</p>}
+      {hasAnything && <p className="ob-footnote">*A projection, not a promise. Try other scenarios in the Compound calculator.</p>}
     </WizardScreen>
   );
 }
 
-export function WizardScreen({ children, step, total, progress, onBack, onNext, nextLabel, nextDisabled }) {
+// Gentle compounding curve for the summary card (purely decorative).
+const PROJECTION_PATH = (() => {
+  const pts = Array.from({ length: 11 }, (_, i) => {
+    const x = i * 30;
+    const y = 62 - (Math.pow(1.07, i * 1.6) - 1) / (Math.pow(1.07, 16) - 1) * 52;
+    return `${x},${y.toFixed(1)}`;
+  });
+  return `M${pts.join(" L")}`;
+})();
+
+function StepHead({ eyebrow, title, sub }) {
   return (
-    <div className="wizard-screen">
-      <div className="wizard-progress-bar">
-        <div className="wizard-progress-fill" style={{ width: `${progress}%` }} />
-      </div>
-      <div className="wizard-dots">
-        {Array.from({ length: total }).map((_, i) => (
-          <span key={i} className={`wizard-dot ${i <= step ? "active" : ""}`} />
-        ))}
-      </div>
-      <div className="wizard-body">
+    <div className="ob-head">
+      {eyebrow && <p className="ob-eyebrow">{eyebrow}</p>}
+      <h2>{title}</h2>
+      {sub && <p className="ob-sub">{sub}</p>}
+    </div>
+  );
+}
+
+export function WizardScreen({ children, step, total, onBack, onNext, onSkip, nextLabel, nextDisabled }) {
+  return (
+    <div className="ob-screen">
+      <header className="ob-top">
+        {onBack ? (
+          <button type="button" className="ob-icon-btn" onClick={onBack} aria-label="Back"><ChevronLeft size={22} /></button>
+        ) : (
+          <span className="ob-icon-btn placeholder" aria-hidden="true" />
+        )}
+        <div className="ob-progress" role="progressbar" aria-label="Setup progress"
+          aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${total}`}>
+          {Array.from({ length: total }).map((_, i) => (
+            <span key={i} className={i < step ? "done" : i === step ? "current" : ""} />
+          ))}
+        </div>
+        <span className="ob-count">{step + 1}/{total}</span>
+      </header>
+
+      <div className="ob-body" key={step}>
         {children}
       </div>
-      <div className="wizard-footer">
-        {onBack && (
-          <button type="button" className="wizard-back" onClick={onBack}>← Back</button>
-        )}
-        <button
-          type="button"
-          className={`wizard-next ${nextDisabled ? "disabled" : ""}`}
-          onClick={!nextDisabled ? onNext : undefined}
-        >{nextLabel || "Continue →"}</button>
-      </div>
+
+      <footer className="ob-footer">
+        <button type="button" className="ob-cta" disabled={nextDisabled} onClick={onNext}>
+          {nextLabel || "Continue"} <ArrowRight size={19} aria-hidden="true" />
+        </button>
+        {onSkip && <button type="button" className="ob-skip" onClick={onSkip}>Skip for now</button>}
+      </footer>
     </div>
   );
 }
