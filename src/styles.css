@@ -11504,3 +11504,11 @@ html, body, #root { font-variant-numeric: tabular-nums; }
 .nw-totals small { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.62); }
 .nw-totals b { font-size: 17px; font-weight: 850; }
 .nw-totals button:focus-visible { outline: 2px solid #6FD39C; outline-offset: 2px; }
+
+/* Compound sliders: the page always scrolls through them. The wrapper takes
+   the pointer (vertical pans stay with the browser); the range input itself
+   ignores pointers and wheel, and is only for keyboard and screen readers. */
+.cx-slider-wrap { position: relative; padding: 9px 0; margin: 5px 0 -5px; touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.cx-slider-wrap.disabled { cursor: not-allowed; }
+.cx-screen .cx-slider-wrap input.cx-slider { pointer-events: none; margin: 0 !important; touch-action: pan-y; }
+.cx-slider:focus-visible { outline: 3px solid rgba(47,143,91,.45); outline-offset: 6px; }
