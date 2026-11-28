@@ -54,7 +54,8 @@ export function normalizeAccounts(accounts = []) {
       kind,
       subtype: inferAccountSubtype(account),
       balance: Number(account.balance || 0),
-      previous: Number(account.previous || 0)
+      previous: Number(account.previous || 0),
+      ...(kind === "debt" && validInterestRate(account.interestRate) ? { interestRate: Number(account.interestRate) } : {})
     });
   }
 
@@ -124,6 +125,14 @@ export function normalizeGrowState(rawState = {}) {
     accounts: rootAccounts.length ? rootAccounts : selectedSnapshotAccounts.length ? selectedSnapshotAccounts : latestSnapshotAccounts,
     monthSnapshots
   };
+}
+
+// A debt's yearly interest rate in %, set by the user. Blank means "not set",
+// so Insights falls back to a typical rate. 0 is a real rate (e.g. HECS).
+export function validInterestRate(value) {
+  if (value === null || value === undefined || value === "") return false;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= 100;
 }
 
 export function safeId() {
