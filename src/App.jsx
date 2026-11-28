@@ -24,7 +24,7 @@ import { getUserDisplayName } from "./lib/user";
 import { buildDemoState, readOnlyDemoAlert } from "./state/demo";
 import { normalizeGrowState } from "./state/normalize";
 import { createMonthlySnapshotState } from "./state/snapshots";
-import { STORAGE_KEY, useGrowState } from "./state/useGrowState";
+import { STORAGE_KEY, useGrowState, readResetSkip, clearResetSkip } from "./state/useGrowState";
 
 // Rough size of a user's data — used to detect a near-blank state about to
 // shadow a rich cloud backup (e.g. fresh device, cleared storage).
@@ -215,6 +215,15 @@ export function App() {
     if (cloudCheck !== "idle") return;
     if (state.profileComplete || dataRichness(state) > 0) { setCloudCheck("done"); return; }
 
+    // The user just reset this device in Settings: honour it once and start
+    // fresh (onboarding) instead of restoring. The flag is cleared either way,
+    // so later sign-ins and new devices auto-restore as before.
+    const skipFor = readResetSkip();
+    if (skipFor) {
+      clearResetSkip();
+      if (skipFor === String(session.user.id)) { setCloudCheck("done"); return; }
+    }
+
     setCloudCheck("checking");
     (async () => {
       try {
@@ -354,6 +363,9 @@ export function App() {
     const current = stateRef.current;
     if (!current || demoMode || !session?.user?.id || !supabase) return;
     if (!current.profileComplete) return;
+    // A reset is reloading the page: don't upload (or write state back to
+    // localStorage via lastBackupAt) on the way out.
+    if (readResetSkip()) return;
     const json = stripVolatileForBackup(current);
     if (json === lastBackedUpJsonRef.current) return;
     await uploadSnapshotState(current, current.selectedMonth, { silent: true });
