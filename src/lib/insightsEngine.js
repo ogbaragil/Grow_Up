@@ -16,6 +16,7 @@ import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMo
 import { computeTotals, latestDashboardState } from "./insights";
 import { money } from "./money";
 import { addFrequency, normalizeFrequency } from "./transactions";
+import { validInterestRate } from "../state/normalize";
 
 // ── Formatting helpers ─────────────────────────────────────────────────────
 const MINUS = "−";
@@ -60,8 +61,7 @@ const assetGroup = (a) => {
 // Typical Australian rates, used only when an account has no rate of its own.
 export const TYPICAL_RATES = { card: 20, personal: 11, car: 9, student: 0, other: 10 };
 export function debtRate(a) {
-  const own = Number(a.interestRate ?? a.rate);
-  if (Number.isFinite(own) && own > 0) return { rate: own, assumed: false };
+  if (validInterestRate(a.interestRate)) return { rate: Number(a.interestRate), assumed: false };
   if (a.subtype === "credit_card") return { rate: TYPICAL_RATES.card, assumed: true };
   const name = a.name || "";
   if (/student|hecs|help/i.test(name)) return { rate: TYPICAL_RATES.student, assumed: true };
@@ -286,8 +286,11 @@ export function debtPicture(state, accounts) {
   const homeValue = accounts.filter(a => a.kind === "asset" && a.subtype === "property").reduce((s, a) => s + Number(a.balance || 0), 0);
   const homeLoanTotal = homeLoans.reduce((s, a) => s + Number(a.balance || 0), 0);
 
+  // A rate the user set on the live account wins over an older snapshot copy.
+  const live = new Map((state.accounts || []).map(a => [a.id, a]));
   const otherRows = other.map(a => {
-    const { rate, assumed } = debtRate(a);
+    const src = live.get(a.id);
+    const { rate, assumed } = debtRate(src && validInterestRate(src.interestRate) ? src : a);
     const balance = Number(a.balance || 0);
     return { account: a, name: a.name, balance, rate, assumed, monthlyInterest: (balance * rate) / 100 / 12 };
   }).sort((a, b) => b.monthlyInterest - a.monthlyInterest || b.balance - a.balance);
@@ -424,7 +427,7 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
   const pricey = debt.other.rows.filter(r => r.monthlyInterest >= 20);
   if (pricey.length) {
     const top = pricey[0];
-    next.push({ key: "debt", severity: top.account.subtype === "credit_card" ? 4 : 3, tone: "risk", icon: "💳", title: `${top.name} costs about ${money(top.monthlyInterest)} a month`, body: `That's ${money(top.balance)} at ${top.assumed ? "a typical " : ""}${top.rate}% interest.${pricey.length > 1 ? ` Your other debts add about ${money(pricey.slice(1).reduce((s, r) => s + r.monthlyInterest, 0))}.` : ""}`, action: { label: "Open Accounts", to: "assets" } });
+    next.push({ key: "debt", severity: top.account.subtype === "credit_card" ? 4 : 3, tone: "risk", icon: "💳", title: `${top.name} costs about ${money(top.monthlyInterest)} a month`, body: `That's ${money(top.balance)} at ${top.assumed ? "a typical " : ""}${Number(top.rate.toFixed(2))}% interest.${pricey.length > 1 ? ` Your other debts add about ${money(pricey.slice(1).reduce((s, r) => s + r.monthlyInterest, 0))}.` : ""}`, action: { label: "Open Accounts", to: "assets" } });
   }
   if (runway.available && runway.mode === "runway" && runway.months < 1) {
     next.push({ key: "money-date", severity: 3, tone: "risk", icon: "🛡", title: runway.cash > 0 ? `Your cash covers about ${Math.max(1, Math.round(runway.months * 4.35))} weeks of spending` : "No cash buffer recorded", body: runway.topUpLine, action: { label: "Open Cash Flow", to: "cash" } });
