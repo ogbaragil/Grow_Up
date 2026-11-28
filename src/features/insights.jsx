@@ -218,7 +218,7 @@ function WhySection({ report, go }) {
             <div className="total"><dt><i className={`ins-key ${flow.kept >= 0 ? "kept" : "short"}`} aria-hidden="true" />{flow.kept >= 0 ? "Kept" : "Short"}</dt><dd className={flow.kept >= 0 ? "up" : "down"}>{money(Math.abs(flow.kept))}{flow.income > 0 && <small>{flow.kept >= 0 ? `${Math.round((flow.kept / flow.income) * 100)}% of income` : `${Math.round((-flow.kept / flow.income) * 100)}% more than income`}</small>}</dd></div>
           </dl>
           {rate.available && (
-            <p className="ins-stat"><span>Savings rate, {rate.label}</span><strong className={rate.rate >= 0 ? "" : "down"}>{rate.rate < 0 ? "−" : ""}{Math.abs(rate.rate)}%</strong></p>
+            <p className="ins-stat"><span>Savings rate, typical month</span><strong className={rate.rate >= 0 ? "" : "down"}>{rate.rate < 0 ? "−" : ""}{Math.abs(rate.rate)}%</strong></p>
           )}
           {planGap && (
             <p className="ins-note">Your plan kept {money(planGap.kept)} this month, but your balances, apart from property, {planGap.moved >= 0 ? `rose ${money(planGap.moved)}` : `fell ${money(-planGap.moved)}`}. Spending that isn't in Cash Flow is the usual reason.</p>
@@ -371,7 +371,7 @@ function MoneyDateSection({ report, go }) {
       </header>
       {r.available ? (
         <>
-          <p className={`ins-date ${r.mode === "shortfall" || r.months < 1 ? "down" : ""}`}>{r.cash <= 0 ? "Today" : r.far ? "10+ years" : when}</p>
+          <p className={`ins-date ${r.months <= 12 && (r.mode === "shortfall" || r.months < 1) ? "down" : ""}`}>{r.cash <= 0 ? "Today" : r.far ? "10+ years" : when}</p>
           <p className="ins-sentence">{r.sentence}</p>
           {r.cash > 0 && <p className="ins-topup">{r.topUpLine}</p>}
           <p className="ins-fine">Counts cash in {r.cashNames.length ? r.cashNames.join(", ") : "savings accounts"} against a typical month from Cash Flow, with yearly and quarterly items spread across the year.</p>
