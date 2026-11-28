@@ -83,7 +83,7 @@ export function GoalRing({ pct, color, size = 56 }) {
       <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth={5}/>
       <circle
         cx={size/2} cy={size/2} r={r} fill="none"
-        stroke="rgba(255,255,255,.85)" strokeWidth={5}
+        stroke={color || "rgba(255,255,255,.85)"} strokeWidth={5}
         strokeDasharray={`${filled} ${circ}`}
         strokeLinecap="round"
         transform={`rotate(-90 ${size/2} ${size/2})`}
