@@ -20,6 +20,7 @@ export async function saveEmailReminderPreferences({ session, state, update, ove
     emailReminderDays: Number(overrides.emailReminderDays ?? state.emailReminderDays ?? 1),
     monthlyBalanceReminderDay: Number(overrides.monthlyBalanceReminderDay ?? state.monthlyBalanceReminderDay ?? 28),
     emailGoalReminders: overrides.emailGoalReminders ?? state.emailGoalReminders ?? true,
+    emailDailyGoals: overrides.emailDailyGoals ?? state.emailDailyGoals ?? true,
     emailMilestoneEmails: overrides.emailMilestoneEmails ?? state.emailMilestoneEmails ?? true
   };
 
@@ -30,6 +31,7 @@ export async function saveEmailReminderPreferences({ session, state, update, ove
     transaction_reminder_days: nextPrefs.emailReminderDays,
     monthly_balance_day: nextPrefs.monthlyBalanceReminderDay,
     goal_reminders: Boolean(nextPrefs.emailGoalReminders),
+    daily_goal_email: Boolean(nextPrefs.emailDailyGoals),
     milestone_emails: Boolean(nextPrefs.emailMilestoneEmails),
     updated_at: new Date().toISOString()
   };
@@ -66,6 +68,7 @@ export async function loadEmailReminderPreferences({ session, update }) {
     emailReminderDays: Number(data.transaction_reminder_days ?? 1),
     monthlyBalanceReminderDay: Number(data.monthly_balance_day ?? 28),
     emailGoalReminders: Boolean(data.goal_reminders),
+    emailDailyGoals: data.daily_goal_email !== false,
     emailMilestoneEmails: Boolean(data.milestone_emails)
   });
 }

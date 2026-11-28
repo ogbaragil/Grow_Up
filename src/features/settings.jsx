@@ -180,24 +180,32 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
         label="Reminders"
         id="email-reminders"
         footer={signedIn
-          ? "At most one email a day, and only when a recurring payment is coming up."
+          ? "One email a day at most. Bills and goals arrive together."
           : "Sign in to get reminder emails."}
       >
-        <Row icon={Bell} tone="green" title="Reminder emails"
+        <Row icon={Bell} tone="green" title="Emails from Grow UP"
           sub={signedIn ? (remindersOn ? `On · ${session.user.email}` : "Off") : "Sign in to turn on"}>
           <Switch
-            label="Reminder emails"
+            label="Emails from Grow UP"
             checked={remindersOn}
             disabled={!signedIn || isDemo || savingEmail}
-            onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Reminder emails are on." : "Reminder emails are off.")}
+            onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Emails are on." : "Emails are off. You won't get updates or reminders.")}
           />
         </Row>
         {remindersOn && (
           <>
-            <Row title="Remind me" sub="Before a bill or payday">
+            <Row title="Daily update" sub="Your goals and net worth each morning">
+              <Switch
+                label="Daily update"
+                checked={state.emailDailyGoals !== false}
+                disabled={savingEmail}
+                onChange={(next) => saveEmail({ emailDailyGoals: next }, next ? "Daily updates are on." : "Daily updates are off.")}
+              />
+            </Row>
+            <Row title="Bill reminders" sub="Before a bill or payday">
               <select
                 className="st-select"
-                aria-label="When to remind me"
+                aria-label="When to send bill reminders"
                 value={state.emailReminderDays ?? 1}
                 disabled={savingEmail}
                 onChange={e => saveEmail({ emailReminderDays: Number(e.target.value) })}
@@ -205,14 +213,14 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
                 {REMINDER_TIMING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Row>
-            <Row title="Include goal progress" sub="A quick snapshot of your goals in each email">
+            {state.emailDailyGoals === false && <Row title="Include goal progress" sub="Add your goals to bill reminders">
               <Switch
                 label="Include goal progress"
                 checked={state.emailGoalReminders !== false}
                 disabled={savingEmail}
                 onChange={(next) => saveEmail({ emailGoalReminders: next })}
               />
-            </Row>
+            </Row>}
           </>
         )}
       </Group>

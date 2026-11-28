@@ -538,7 +538,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
         </div>
       </div>
       {hasAnything && <p className="ob-footnote">*A projection, not a promise. Try other scenarios in the Compound calculator.</p>}
-      <p className="ob-note"><Bell size={16} aria-hidden="true" />We'll email you a heads-up before bills and paydays, with your goal progress. You can turn this off in Settings.</p>
+      <p className="ob-note"><Bell size={16} aria-hidden="true" />We'll email you a short daily update on your goals, plus a heads-up before bills and paydays. You can turn this off in Settings.</p>
     </WizardScreen>
   );
 }

@@ -137,6 +137,7 @@ export const EMPTY_STATE = {
   emailReminderDays: 1,
   monthlyBalanceReminderDay: 28,
   emailGoalReminders: true,
+  emailDailyGoals: true,
   emailMilestoneEmails: true,
   onboardingDismissed: false,
   firstSnapshotCelebrationDismissed: false,
