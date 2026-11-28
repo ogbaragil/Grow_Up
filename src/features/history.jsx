@@ -1,6 +1,7 @@
 import { DonutCard } from "./accounts";
 import { money, signedMoney } from "../lib/money";
 import { historyRows } from "../lib/history";
+import { openingsBetween } from "../lib/newAccounts";
 import React, { useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Card, MonthBar, ScreenTitle } from "../components/ui";
@@ -113,7 +114,8 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
         <div className="table-head"><span>Month</span><span>Assets</span><span>Debts</span><span>Net · MoM</span></div>
         {rows.length ? rows.map((r, i) => {
           const prev = rows[i+1];
-          const mom = prev ? r.net - prev.net : 0;
+          // Accounts added this month aren't counted as a change.
+          const mom = prev ? r.net - prev.net - openingsBetween(state, prev.key, r.key, r.accounts).net : 0;
           return (
             <div className="history-row" key={r.key} onClick={()=>setState(s=>({...s, selectedMonth:r.key}))}>
               <span>{shortMonthLabel(r.key)}</span>

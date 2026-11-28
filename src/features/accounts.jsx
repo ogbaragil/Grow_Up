@@ -5,6 +5,7 @@ import { Card, EmptyState, MonthBar, ScreenTitle } from "../components/ui";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/dates";
 import { money, shortMoney } from "../lib/money";
 import { isCash } from "../lib/insightsEngine";
+import { newAccountIds } from "../lib/newAccounts";
 import { readOnlyDemoAlert } from "../state/demo";
 import { PRO_LIMITS } from "../config";
 import { AppIcon } from "../components/AppIcon";
@@ -87,14 +88,18 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
   useEffect(() => { if (needsUpdate) setUpdating(true); }, [needsUpdate]);
 
   const displayedAccounts = (hasSaved ? selectedSnapshot.accounts : state.accounts) || [];
+  // Added this month (earlier months only hold a $0 placeholder, or nothing):
+  // "New this month", never a gain or a loss.
+  const newIds = newAccountIds(state, month, displayedAccounts);
   const rows = displayedAccounts.map(account => {
     const prevAccount = prevSnapshot?.accounts?.find(a => a.id === account.id);
     const refAccount = refSnapshot?.accounts?.find(a => a.id === account.id);
+    const isNew = newIds.has(account.id);
     return {
       ...account,
       previous: prevAccount ? Number(prevAccount.balance || 0) : 0,
-      noPrevious: !prevAccount,
-      refBalance: refAccount ? Number(refAccount.balance || 0) : null,
+      noPrevious: !prevAccount || isNew,
+      refBalance: refAccount && !isNew ? Number(refAccount.balance || 0) : null,
       reviewed: !!reviewedIds && reviewedIds.includes(account.id)
     };
   });

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, Archive, ChevronDown, ChevronUp, ChevronRight, X, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { Card, EmptyState, GoalRing, ScreenTitle } from "../components/ui";
-import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, goalStatus, goalTypeLabel, goalValueForSnapshot, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
+import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, goalStatus, goalTypeLabel, goalHistory, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { computeTotals } from "../lib/insights";
 import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
@@ -226,11 +226,9 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
   const isComplete = pct >= 100;
 
   // Sparkline
-  const sparkData = Object.entries(state.monthSnapshots || {})
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, snap]) => {
-      const val = goalValueForSnapshot(g, snap);
-      if (val === null || !Number.isFinite(val)) return null;
+  // Starts from the month the linked account first had a balance.
+  const sparkData = goalHistory(g, state)
+    .map(({ value: val }) => {
       const target = Number(g.target || 0);
       const goalType = g.goalType || "accountGrowth";
       if (goalType === "debtPayoff") {
