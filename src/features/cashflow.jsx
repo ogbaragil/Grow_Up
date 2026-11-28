@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Plus, Pencil, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, Sparkles, ArrowDown, ArrowUp } from "lucide-react";
 import { ResponsiveContainer, Tooltip, PieChart, Pie, Cell } from "recharts";
 import { Card, ScreenTitle } from "../components/ui";
 import { formatDate, relativeDate } from "../lib/dates";
 import { money, signedMoney } from "../lib/money";
 import { frequencyLabel, monthlyEquivalent, recurringCashflowTransactions, upcomingTransactions } from "../lib/transactions";
+import { AppIcon } from "../components/AppIcon";
 
 export const ENVELOPE_COLORS = [
   "#3fa463","#5cb85c","#8bc34a","#cddc39",
@@ -52,7 +53,7 @@ export function SpendingEnvelopeCard({ recurringExpenses, totalExpenses, totalIn
           onClick={() => setShowSurplus(v => !v)}
           title={showSurplus ? "Hide surplus" : "Show surplus"}
         >
-          {showSurplus ? "✨ With surplus" : "Expenses only"}
+          {showSurplus ? <><Sparkles size={13} aria-hidden="true" /> With surplus</> : "Expenses only"}
         </button>
       </div>
 
@@ -100,7 +101,7 @@ export function SpendingEnvelopeCard({ recurringExpenses, totalExpenses, totalIn
             >
               <div className="envelope-legend-left">
                 <span className="envelope-dot" style={{background: entry.color}}/>
-                <span className="envelope-name">{entry.icon} {entry.name}</span>
+                <span className="envelope-name"><span className="envelope-icon"><AppIcon icon={entry.icon} fallback="💳" /></span>{entry.name}</span>
               </div>
               <span className="envelope-pct">{pct}%</span>
               <span className="envelope-amount">{money(entry.value)}</span>
@@ -136,7 +137,7 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
               { icon:"📱", name:"Phone plan", sub:"monthly · expense", amount:"-$45", income:false }
             ].map(ex => (
               <div key={ex.name} className="transaction-row" style={{opacity:0.6}}>
-                <div className={`round-icon ${ex.income ? "asset" : "debt"}`}>{ex.icon}</div>
+                <div className={`round-icon ${ex.income ? "asset" : "debt"}`}><AppIcon icon={ex.icon} /></div>
                 <div className="row-main">
                   <strong>{ex.name}</strong>
                   <span>{ex.sub}</span>
@@ -246,7 +247,7 @@ export function TransactionRow({ t, setEditor, setState, controls=false }) {
   };
   return (
     <div className="transaction-row">
-      <div className={`round-icon ${t.type === "income" ? "asset" : "debt"}`}>{t.icon || (t.type==="income" ? "💵" : "💳")}</div>
+      <div className={`round-icon ${t.type === "income" ? "asset" : "debt"}`}><AppIcon icon={t.icon} fallback={t.type==="income" ? "💵" : "💳"} /></div>
       <div className="row-main">
         <strong>{t.name}</strong>
         <span>{t.dateUnknown ? "Date not set" : `${formatDate(t.occurrenceDate || t.date)} · ${relativeDate(t.occurrenceDate || t.date)}`} · {frequencyLabel(t.frequency || (t.recurring ? "monthly" : "oneOff"))}{t.endsOn ? ` · ends ${formatDate(t.endsOn)}` : ""}</span>
@@ -267,9 +268,9 @@ export function CompactTxn({ t }) {
   return (
     <div className="compact-txn">
       <strong>{d.toLocaleString("en-US", { weekday:"short", day:"numeric", month:"short" })}</strong>
-      <span>{t.icon || "💳"}</span>
+      <span><AppIcon icon={t.icon} fallback="💳" /></span>
       <p>{t.name}</p>
-      <b className={t.type === "income" ? "success" : "danger"}>{money(t.amount)} {t.type === "expense" ? "↓" : "↑"}</b>
+      <b className={t.type === "income" ? "success" : "danger"}>{money(t.amount)} {t.type === "expense" ? <ArrowDown size={13} strokeWidth={2.6} aria-hidden="true" /> : <ArrowUp size={13} strokeWidth={2.6} aria-hidden="true" />}</b>
     </div>
   );
 }

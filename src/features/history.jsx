@@ -6,6 +6,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "rec
 import { Card, MonthBar, ScreenTitle } from "../components/ui";
 import { Download } from "lucide-react";
 import { monthLabel, shortMonthLabel } from "../lib/dates";
+import { AppIcon } from "../components/AppIcon";
 
 
 export function exportHistoryCSV(state) {
@@ -80,7 +81,7 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
         {selectedAccount ? (
           <>
             <button className="account-history-back" onClick={() => setSelectedAccountId(null)}>← All accounts</button>
-            <p style={{margin:"8px 0 0",fontWeight:900}}>{selectedAccount.icon || "💼"} {selectedAccount.name}</p>
+            <p style={{margin:"8px 0 0",fontWeight:900}}><AppIcon icon={selectedAccount.icon} fallback="💼" /> {selectedAccount.name}</p>
             {accountChartData.length >= 2 ? (
               <div style={{height:"180px", marginTop:"12px"}}>
                 <ResponsiveContainer width="100%" height={180}>
@@ -99,7 +100,7 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
         ) : (
           allAccounts.length ? allAccounts.map(a => (
             <div key={a.id} className="account-history-row" role="button" tabIndex={0} aria-label={`${a.name} history`} onClick={() => setSelectedAccountId(a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedAccountId(a.id); } }}>
-              <span className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`} style={{width:"36px",height:"36px",fontSize:"18px"}}>{a.icon || (a.kind==="debt"?"💳":"💼")}</span>
+              <span className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`} style={{width:"36px",height:"36px",fontSize:"18px"}}><AppIcon icon={a.icon} fallback={a.kind==="debt"?"💳":"💼"} /></span>
               <span style={{flex:1,fontWeight:800,fontSize:"15px"}}>{a.name}</span>
               <span className={`kind-badge ${a.kind}`}>{a.kind}</span>
               <span style={{color:"var(--muted)",fontSize:"18px"}}>›</span>

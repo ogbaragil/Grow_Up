@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Menu, ArrowLeft } from "lucide-react";
 import { buildGrowUpInsights } from "../lib/insights";
+import { AppIcon } from "../components/AppIcon";
 
 export function InsightsStrip({ state, totals, openInsights, isPro = true }) {
   const insights = useMemo(() => buildGrowUpInsights(state, totals), [state, totals]);
@@ -21,7 +22,7 @@ export function InsightsStrip({ state, totals, openInsights, isPro = true }) {
                 <p>{index === 0 ? "Grow UP Insights" : item.label}{index === 0 && !isPro && <span className="pro-tag">PRO</span>}</p>
                 <h2>{item.title}</h2>
               </div>
-              <span>{item.icon}</span>
+              <span><AppIcon icon={item.icon} /></span>
             </div>
             <p>{item.body}</p>
           </article>
@@ -61,7 +62,7 @@ export function InsightsPage({ state, totals, setMenuOpen, setInsightsOpen }) {
       <div className="insight-grid">
         {insights.map((item, index) => (
           <article className={`insight-card ${item.tone}`} key={`${item.title}-${index}`}>
-            <div className="insight-icon">{item.icon}</div>
+            <div className="insight-icon"><AppIcon icon={item.icon} /></div>
             <div>
               <span>{item.label}</span>
               <h3>{item.title}</h3>

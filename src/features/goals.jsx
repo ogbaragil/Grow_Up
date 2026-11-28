@@ -1,12 +1,13 @@
 import { getCurrentAge } from "../lib/user";
 import React, { useMemo, useState } from "react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { Plus, Pencil, Trash2, Archive, ChevronDown, ChevronUp, ChevronRight, X, ArrowLeft, Menu, RotateCcw, Check, Star, Info } from "lucide-react";
+import { Plus, Pencil, Trash2, Archive, ChevronDown, ChevronUp, ChevronRight, X, ArrowLeft, Menu, RotateCcw, Check, Star, Info, ArrowUp, ArrowDown, ArrowUpDown, PartyPopper } from "lucide-react";
 import { Card, EmptyState, GoalRing, ScreenTitle } from "../components/ui";
 import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalColorForType, goalIconForType, goalStatus, goalTypeLabel, goalValueForSnapshot, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { computeTotals } from "../lib/insights";
 import { compactMoney, currencySign, money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
+import { AppIcon } from "../components/AppIcon";
 
 export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen, isDemo=false }) {
   const [goalMenuOpen, setGoalMenuOpen] = useState(false);
@@ -176,7 +177,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
                 <article key={g.id} className="goal-card-v2 archived-v2" style={{background: bg, opacity: 0.7, filter: "saturate(0.5)"}}>
                   <div className="goal-v2-top" style={{cursor:"default", paddingBottom:12}}>
                     <div className="goal-v2-icon-wrap">
-                      <span className="goal-v2-emoji">{g.icon || goalIconForType(g.goalType)}</span>
+                      <span className="goal-v2-emoji"><AppIcon icon={g.icon || goalIconForType(g.goalType)} /></span>
                       <GoalRing pct={pct} size={64}/>
                     </div>
                     <div className="goal-v2-main">
@@ -211,7 +212,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
       {goalMenuOpen && (
         <div className="goal-fab-menu">
           <button onClick={openAddGoal}><span className="menu-icon green">+</span><b>Add goal</b></button>
-          <button onClick={()=>{ if (isDemo) return readOnlyDemoAlert(); setReorderMode(v=>!v); setGoalMenuOpen(false); }}><span className="menu-icon gray">↕</span><b>{reorderMode ? "Done reorder" : "Reorder goals"}</b></button>
+          <button onClick={()=>{ if (isDemo) return readOnlyDemoAlert(); setReorderMode(v=>!v); setGoalMenuOpen(false); }}><span className="menu-icon gray"><ArrowUpDown size={17} aria-hidden="true" /></span><b>{reorderMode ? "Done reorder" : "Reorder goals"}</b></button>
           <button onClick={openCompound}><span className="menu-icon gray">%</span><b>Compound Wealth</b></button>
         </div>
       )}
@@ -275,14 +276,14 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
       {/* Closed header — always visible */}
       <div className="goal-v2-top" onClick={() => !reorderMode && toggle(g.id)}>
         <div className="goal-v2-icon-wrap">
-          <span className="goal-v2-emoji">{g.icon || goalIconForType(g.goalType)}</span>
+          <span className="goal-v2-emoji"><AppIcon icon={g.icon || goalIconForType(g.goalType)} /></span>
           {!reorderMode && <GoalRing pct={pct} size={64}/>}
         </div>
 
         <div className="goal-v2-main">
           <h2 className="goal-v2-name">{g.name}</h2>
           <div className="goal-v2-status-row">
-            <span className={`goal-v2-status ${status.kind}`}>{status.icon} {status.label}</span>
+            <span className={`goal-v2-status ${status.kind}`}><AppIcon icon={status.icon} size={12} strokeWidth={2.6} /> {status.label}</span>
             {forecast.label !== "Need more history" && (
               <span className="goal-v2-eta">→ {forecast.label}</span>
             )}
@@ -299,8 +300,8 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
 
         {reorderMode ? (
           <div className="reorder-controls" onClick={e => e.stopPropagation()}>
-            <button disabled={!canMoveUp} onClick={() => moveGoal(g.id, -1)}>↑</button>
-            <button disabled={!canMoveDown} onClick={() => moveGoal(g.id, 1)}>↓</button>
+            <button disabled={!canMoveUp} onClick={() => moveGoal(g.id, -1)} aria-label="Move up"><ArrowUp size={16} /></button>
+            <button disabled={!canMoveDown} onClick={() => moveGoal(g.id, 1)} aria-label="Move down"><ArrowDown size={16} /></button>
           </div>
         ) : (
           <div className="goal-v2-chevron">
@@ -703,7 +704,7 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
           <span className="cw-milestone-star"><Star size={14} /></span>
           <span className="cw-milestone-year">{endYear}</span>
           <span className="cw-milestone-amount">{compactMoney(futureValue)}</span>
-          <span className="cw-milestone-sub">{inputs.years} years 🎉</span>
+          <span className="cw-milestone-sub">{inputs.years} years <PartyPopper size={13} aria-hidden="true" /></span>
         </div>
       </div>
 

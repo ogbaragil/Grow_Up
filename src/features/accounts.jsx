@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, X, Check, ChevronRight } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, ChevronRight, CalendarDays, NotebookPen } from "lucide-react";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Card, EmptyState, MonthBar, ScreenTitle } from "../components/ui";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/dates";
@@ -7,6 +7,7 @@ import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
 import { PRO_LIMITS } from "../config";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { AppIcon } from "../components/AppIcon";
 
 export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, saveSnapshot, autoSaveMonthSnapshot, isDemo=false, showConfirm, isPro=false, showUpgrade }) {
   const [editingBalances, setEditingBalances] = useState(false);
@@ -205,7 +206,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
       {showNoDataPopup && (
         <div className="no-data-popup-backdrop" onClick={() => setShowNoDataPopup(false)}>
           <div className="no-data-popup" onClick={e => e.stopPropagation()}>
-            <div className="no-data-popup-icon">📅</div>
+            <div className="no-data-popup-icon"><CalendarDays size="1em" strokeWidth={1.8} aria-hidden="true" /></div>
             <h3>No saved data for<br />{monthLabel(state.selectedMonth)}</h3>
             <p>Do you want to log what your balances were this month?</p>
             <div className="no-data-popup-actions">
@@ -254,8 +255,8 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
       {selectedSnapshot && (
         <div className="month-note-card">
           <div className="month-note-label">
-            <span>📝 Month note</span>
-            {noteStatus && <span className={`note-save-status ${noteStatus}`}>{noteStatus === "saving" ? "Saving…" : "✓ Saved"}</span>}
+            <span className="month-note-label"><NotebookPen size={15} aria-hidden="true" /> Month note</span>
+            {noteStatus && <span className={`note-save-status ${noteStatus}`}>{noteStatus === "saving" ? "Saving…" : <><Check size={13} strokeWidth={3} aria-hidden="true" /> Saved</>}</span>}
           </div>
           <textarea
             key={state.selectedMonth}
@@ -319,8 +320,8 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
         <div className="asset-fab-menu">
           <button onClick={()=>openAddAccount("asset")}><span className="menu-icon green">+</span><b>Add Asset</b></button>
           <button onClick={()=>openAddAccount("debt")}><span className="menu-icon red">+</span><b>Add Debt</b></button>
-          <button onClick={toggleBalanceEdit}><span className="menu-icon gray">✎</span><b>{editingBalances ? "Done Editing" : "Edit Balances"}</b></button>
-          <button onClick={openLogHistory}><span className="menu-icon gray">📅</span><b>Log past month</b></button>
+          <button onClick={toggleBalanceEdit}><span className="menu-icon gray"><Pencil size={17} aria-hidden="true" /></span><b>{editingBalances ? "Done Editing" : "Edit Balances"}</b></button>
+          <button onClick={openLogHistory}><span className="menu-icon gray"><CalendarDays size={17} aria-hidden="true" /></span><b>Log past month</b></button>
         </div>
       )}
 
@@ -392,7 +393,7 @@ export function AccountGroup({ title, sub, accounts, updateBalance, readOnly, ed
         const deltaClass = a.noPrevious || delta === 0 ? "flat" : isGood ? "up" : "down";
         return (
           <div className="account-row-v2" key={a.id}>
-            <div className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`}>{a.icon || (a.kind==="debt" ? "💳" : "💼")}</div>
+            <div className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`}><AppIcon icon={a.icon} fallback={a.kind==="debt" ? "💳" : "💼"} /></div>
             <div className="account-row-v2-main">
               <strong className="account-row-v2-name">{a.name}</strong>
               <span className={`account-row-v2-delta ${deltaClass}`}>

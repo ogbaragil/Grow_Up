@@ -1,7 +1,7 @@
 import { historyRows } from "../lib/history";
 import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Repeat2, Menu, ChevronDown, TrendingUp, LogOut } from "lucide-react";
+import { Repeat2, Menu, ChevronDown, TrendingUp, LogOut, CalendarDays, Check, ArrowRight, PieChart } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Card, EmptyState } from "../components/ui";
 import { CompactTxn } from "./cashflow";
@@ -12,6 +12,7 @@ import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMo
 import { computeTotals, latestDashboardState, selectSmartDashboardGoal, sixMonthAnimationStart, upcomingTransactionsForDashboard, weightedThreeMonthMomentum } from "../lib/insights";
 import { money, signedMoney } from "../lib/money";
 import { upcomingTransactions } from "../lib/transactions";
+import { AppIcon } from "../components/AppIcon";
 
 export function useAnimatedNumber(targetValue, startValue = 0, duration = 1100) {
   const [value, setValue] = useState(startValue);
@@ -213,7 +214,7 @@ export function ShareNetWorthCard({ netWorth, prevNet, displayName, state, total
         <p>{text}</p>
       </div>
       <button className="share-networth-btn" onClick={share}>
-        {copied ? "✓ Copied" : "Share"}
+        {copied ? <><Check size={14} strokeWidth={3} aria-hidden="true" /> Copied</> : "Share"}
       </button>
     </div>
   );
@@ -231,7 +232,7 @@ export function BackfillPrompt({ state, setState, setTab }) {
   return (
     <div className="backfill-backdrop">
       <div className="backfill-card">
-        <div className="backfill-icon">📅</div>
+        <div className="backfill-icon"><CalendarDays size="1em" strokeWidth={1.8} aria-hidden="true" /></div>
         <h2>Add last month too?</h2>
         <p>Adding your <strong>{prevLabel}</strong> balances unlocks trends, forecasts, and momentum — the best parts of Grow UP.</p>
         <button className="backfill-cta" onClick={goBackfill}>Go to {prevLabel} →</button>
@@ -398,7 +399,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                     strokeDasharray={`${circ * pct/100} ${circ}`} strokeLinecap="round"
                     transform="rotate(-90 32 32)" style={{transition:"stroke-dasharray .5s"}}/>
                 </svg>
-                <span className="overview-goal-emoji">{primaryGoal.icon || goalIconForType(primaryGoal.goalType)}</span>
+                <span className="overview-goal-emoji"><AppIcon icon={primaryGoal.icon || goalIconForType(primaryGoal.goalType)} /></span>
               </div>
               <div className="overview-goal-info">
                 <p>{smartGoal?.deadlineScore < 1000*60*60*24*120 ? "Closest deadline" : "Top progress"}</p>
@@ -458,13 +459,13 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                 <p>Coming up</p>
                 <h2>Cash flow</h2>
               </div>
-              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow">→</button>
+              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
             </div>
             <div className="upcoming-mini-list">
               {upcomingMiniTxns.length ? upcomingMiniTxns.map(txn => (
                 <div className="upcoming-mini-item" key={`${txn.id}-${txn.occurrenceDate || txn.dateObj?.toISOString?.() || ""}`}>
                   <span className={`upcoming-icon ${txn.type === "income" ? "income" : "expense"}`}>
-                    {txn.icon || (txn.type === "income" ? "💵" : "💳")}
+                    <AppIcon icon={txn.icon} fallback={txn.type === "income" ? "💵" : "💳"} />
                   </span>
                   <div>
                     <strong>{txn.name}</strong>
@@ -487,7 +488,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                 <p>This month</p>
                 <h2>Cash Flow</h2>
               </div>
-              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow">→</button>
+              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
             </div>
             <div className="cash-snapshot-big">
               <strong className={dashboardTotals.income - dashboardTotals.expenses >= 0 ? "" : "danger"}>
@@ -534,7 +535,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
         <section className="minimal-top-asset-card" onClick={()=>setHistoryMetric("assets")}>
           <div className="minimal-top-asset-copy">
             <div className="top-asset-label">
-              <span>◔</span>
+              <span><PieChart size={16} aria-hidden="true" /></span>
               <b>Top Asset</b>
             </div>
             <p>{topAsset.name}</p>

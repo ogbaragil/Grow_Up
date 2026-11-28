@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient";
 import { SUPPORT_EMAIL } from "../config";
+import { CircleCheck, Sprout } from "lucide-react";
 
 export function LegalPage({ type }) {
   const isPrivacy = type === "privacy";
@@ -187,7 +188,7 @@ export function DeleteAccountPage() {
   return (
     <div style={{maxWidth:480,margin:"0 auto",padding:"48px 24px",fontFamily:"inherit"}}>
       <div style={{textAlign:"center",marginBottom:32}}>
-        <div style={{fontSize:48,marginBottom:12}}>🌱</div>
+        <div style={{fontSize:48,marginBottom:12,color:"var(--green)"}}><Sprout size="1em" strokeWidth={1.8} aria-hidden="true" /></div>
         <h1 style={{fontSize:28,fontWeight:900,margin:"0 0 8px"}}>Delete Your Account</h1>
         <p style={{color:"#6D706F",margin:0,lineHeight:1.5}}>
           Submit your request below. We'll permanently delete your account and all associated data within 30 days.
@@ -196,7 +197,7 @@ export function DeleteAccountPage() {
 
       {submitted ? (
         <div style={{background:"#e8f7ee",border:"1.5px solid #3fa463",borderRadius:16,padding:24,textAlign:"center"}}>
-          <div style={{fontSize:32,marginBottom:12}}>✓</div>
+          <div style={{fontSize:32,marginBottom:12,color:"var(--green)"}}><CircleCheck size="1em" strokeWidth={2} aria-hidden="true" /></div>
           <h2 style={{color:"#1a7a40",margin:"0 0 8px",fontSize:20,fontWeight:900}}>Request received</h2>
           <p style={{color:"#236b4a",margin:0}}>We'll process your deletion request within 30 days and send a confirmation to <strong>{email}</strong>.</p>
         </div>

@@ -1,13 +1,14 @@
 import { historyRows } from "../lib/history";
 import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useMemo, useState } from "react";
-import { Menu, ChevronRight, X, ArrowLeft } from "lucide-react";
+import { Menu, ChevronRight, X, ArrowLeft, ArrowRight, CircleDot } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Goals } from "./goals";
 import { shortMonthLabel } from "../lib/dates";
 import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalTypeLabel, goalValueForSnapshot, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { buildWealthTimelineItems, computeTotals, getProfileMonthlyExpenses, latestDashboardState, timelineScenarioSummary } from "../lib/insights";
 import { money, signedMoney } from "../lib/money";
+import { AppIcon } from "../components/AppIcon";
 
 export function WealthTimelineBriefCard({ state, openTimeline, isPro = true }) {
   const items = useMemo(() => buildWealthTimelineItems(state, "balanced"), [state]);
@@ -25,12 +26,12 @@ export function WealthTimelineBriefCard({ state, openTimeline, isPro = true }) {
       <div className="timeline-brief-rail">
         {items.slice(0,4).map((item, index) => (
           <i key={`${item.title}-${index}`} className={item.tone}>
-            {index === 0 ? "●" : index + 1}
+            {index === 0 ? <CircleDot size={12} strokeWidth={2.6} aria-hidden="true" /> : index + 1}
           </i>
         ))}
       </div>
 
-      <button type="button" aria-label="Open Wealth Timeline">→</button>
+      <button type="button" aria-label="Open Wealth Timeline"><ArrowRight size={18} aria-hidden="true" /></button>
     </section>
   );
 }
@@ -211,7 +212,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
         {debtRows.length ? debtRows.map(a => (
           <div key={a.id} className="tl-debt-row">
             <div className="tl-debt-row-head">
-              <span className="round-icon debt" style={{width:32,height:32,fontSize:16}}>{a.icon||"💳"}</span>
+              <span className="round-icon debt" style={{width:32,height:32,fontSize:16}}><AppIcon icon={a.icon} fallback="💳" /></span>
               <div>
                 <strong>{a.name}</strong>
                 <span className="muted">{money(a.bal)} remaining</span>
@@ -298,7 +299,7 @@ export function TimelineDrawerShell({ children, title, icon, tone, onClose }) {
     <div className="tl-drawer-backdrop" onClick={onClose}>
       <div className={`tl-drawer ${tone}`} onClick={e => e.stopPropagation()}>
         <div className="tl-drawer-head">
-          <span className="tl-drawer-icon">{icon}</span>
+          <span className="tl-drawer-icon"><AppIcon icon={icon} /></span>
           <h2>{title}</h2>
           <button className="tl-drawer-close" onClick={onClose}><X size={20}/></button>
         </div>
@@ -368,7 +369,7 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
             key={`${item.title}-${index}`}
             onClick={() => setActiveItem(item)}
           >
-            <div className="timeline-node"><span>{item.icon}</span></div>
+            <div className="timeline-node"><span><AppIcon icon={item.icon} /></span></div>
             <div className="timeline-content">
               <small>{item.category || item.label}</small>
               <h3>{item.title}</h3>

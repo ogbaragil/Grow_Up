@@ -6,6 +6,7 @@ import { safeId } from "../state/normalize";
 import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
 import { PRO_LIMITS } from "../config";
+import { AppIcon } from "../components/AppIcon";
 
 export const PRIMARY_GOAL_OPTIONS = [
   { value: "debt",    icon: "⚡", label: "Pay off debt",              sub: "Get out of debt faster" },
@@ -326,7 +327,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
             <button key={code} type="button" aria-pressed={selected}
               className={`ob-currency${selected ? " selected" : ""}`}
               onClick={() => set("currency", code)}>
-              <span className="ob-flag" aria-hidden="true">{CURRENCY_FLAGS[code] || "💱"}</span>
+              <span className="ob-flag" aria-hidden="true">{CURRENCY_FLAGS[code] || <AppIcon icon="💱" />}</span>
               <span className="ob-currency-text"><strong>{code}</strong><small>{name}</small></span>
               {selected && <span className="ob-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
             </button>
@@ -411,7 +412,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
                 className={`ob-chip${used ? " used" : ""}`}
                 disabled={used || atCap}
                 onClick={() => addPreset(p)}>
-                <span aria-hidden="true">{used ? <Check size={14} strokeWidth={3} /> : p.icon}</span>{p.name}
+                <span aria-hidden="true">{used ? <Check size={14} strokeWidth={3} /> : <AppIcon icon={p.icon} />}</span>{p.name}
               </button>
             );
           })}
@@ -423,7 +424,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
           <div className="ob-card ob-list">
             {profile.expenses.map((exp, i) => (
               <div key={i} className="ob-expense-row">
-                <span className="ob-tile" aria-hidden="true">{exp.icon || "💳"}</span>
+                <span className="ob-tile" aria-hidden="true"><AppIcon icon={exp.icon} fallback="💳" size={18} /></span>
                 <span className="ob-row-text">
                     {exp.custom ? (
                       <input className="ob-inline-name" placeholder="Expense name" autoFocus value={exp.name}

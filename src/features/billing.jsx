@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useScrollLock } from "../hooks/useScrollLock";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../supabaseClient";
 import { EDGE_FUNCTIONS, PRO_FEATURES, PRO_LIMITS, STRIPE_PRICES } from "../config";
 import { isNativeIOS, purchasePro, restorePurchases } from "../lib/iap";
@@ -131,7 +131,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
         <div className="upgrade-features">
           {PRO_FEATURES.map(f => (
             <div key={f} className="upgrade-feature-row">
-              <span className="upgrade-check">✓</span>
+              <span className="upgrade-check"><Check size={13} strokeWidth={3} aria-hidden="true" /></span>
               <span>{f}</span>
             </div>
           ))}
