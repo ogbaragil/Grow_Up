@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useScrollLock } from "../hooks/useScrollLock";
 import { safeId } from "../state/normalize";
 
 export const ToastContext = createContext(null);
@@ -58,6 +59,7 @@ export function ToastContainer({ toasts }) {
 }
 
 export function ConfirmModal({ message, onCancel, onConfirm }) {
+  useScrollLock(true);
   return (
     <div className="modal-backdrop confirm-backdrop">
       <div className="confirm-modal" role="dialog" aria-modal="true">
