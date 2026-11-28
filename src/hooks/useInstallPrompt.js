@@ -3,6 +3,25 @@ import { useCallback, useEffect, useState } from "react";
 // Persisted suppression keys.
 const DISMISS_KEY = "growup_install_dismissed";   // "1" once the user taps "Don't show again"
 const INSTALLED_KEY = "growup_pwa_installed";       // "1" once the app has been installed
+const LAUNCHES_KEY = "growup_launch_count";         // number of separate app launches
+const MIN_LAUNCHES = 3;                              // don't ask before the 3rd launch
+
+// Counts one launch per browser session (a reload in the same tab doesn't
+// count again). New users shouldn't be asked to install before they have
+// seen any value, so the prompt waits until they come back a few times.
+function launchCount() {
+  try {
+    let n = Number(localStorage.getItem(LAUNCHES_KEY) || 0);
+    if (sessionStorage.getItem(LAUNCHES_KEY) !== "1") {
+      n += 1;
+      localStorage.setItem(LAUNCHES_KEY, String(n));
+      sessionStorage.setItem(LAUNCHES_KEY, "1");
+    }
+    return n;
+  } catch {
+    return MIN_LAUNCHES; // storage unavailable: behave as before
+  }
+}
 
 // True when the app is already running as an installed PWA (so we never prompt).
 function isStandalone() {
@@ -72,6 +91,7 @@ export function useInstallPrompt() {
   );
   const [dismissedForever, setDismissedForever] = useState(() => readStored(DISMISS_KEY));
   const [dismissedSession, setDismissedSession] = useState(false);
+  const [launches] = useState(launchCount);
 
   useEffect(() => {
     const onAvailable = () => setDeferred(window.__deferredInstallPrompt || null);
@@ -132,7 +152,7 @@ export function useInstallPrompt() {
 
   const { isIOS, isIPad } = detectIOS();
   const standalone = isStandalone();
-  const suppressed = installed || standalone || dismissedForever || dismissedSession;
+  const suppressed = installed || standalone || dismissedForever || dismissedSession || launches < MIN_LAUNCHES;
 
   const canOneTap = !!deferred && isTouchDevice(); // Android/Chromium on a touch device
   const iosCard = isIOS && !standalone;            // iOS/iPadOS manual instructions

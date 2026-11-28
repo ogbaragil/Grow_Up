@@ -239,7 +239,7 @@ export function BackfillPrompt({ state, setState, setTab }) {
   );
 }
 
-export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, setTab, displayName, setInsightsOpen, setTimelineOpen, isDemo=false, isPro=false, showUpgrade, exitDemoMode }) {
+export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, setTab, displayName, setInsightsOpen, setTimelineOpen, isDemo=false, isPro=false, showUpgrade, exitDemoMode, setupCard=null }) {
   const dashboardState = useMemo(() => latestDashboardState(state), [state]);
   const dashboardTotals = useMemo(() => computeTotals(dashboardState), [dashboardState]);
   const accounts = getAccountsForSelectedMonth(dashboardState);
@@ -257,6 +257,10 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
   const animatedStartNetWorth = sixMonthAnimationStart(dashboardState, dashboardTotals.prevNet || dashboardTotals.net);
   const animatedNetWorth = useAnimatedNumber(dashboardTotals.net, animatedStartNetWorth, 1300);
   const momentumScore = weightedThreeMonthMomentum(dashboardState, dashboardTotals.net);
+  // A brand-new user has one month of data: no "last month" to compare with
+  // and no trend yet. Show their starting point instead of fake deltas.
+  const hasPrevMonth = Boolean(dashboardState.monthSnapshots?.[addMonths(dashboardState.selectedMonth, -1)]);
+  const hasTrend = historyRows(dashboardState).length >= 2;
   const animatedMomentum = useAnimatedNumber(momentumScore, 0, 1100);
 
   const upcomingMiniTxns = upcomingTransactionsForDashboard(dashboardState, 4);
@@ -288,7 +292,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
       <div className="minimal-dashboard-head compact-minimal-head">
         <div className="minimal-title-block">
           <div className="minimal-greeting-line">
-            <p>Welcome back</p>
+            <p>{hasPrevMonth || isDemo ? "Welcome back" : "Welcome"}</p>
             {isDemo ? (
               <button
                 type="button"
@@ -320,9 +324,13 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
       <section className="minimal-networth-card" onClick={()=>setHistoryMetric("net")}>
         <p>Net Worth</p>
         <h2>{money(animatedNetWorth)}</h2>
-        <span className={dashboardTotals.net - dashboardTotals.prevNet >= 0 ? "nw-mom gain" : "nw-mom loss"}>
-          {signedMoney(dashboardTotals.net - dashboardTotals.prevNet)} over last month
-        </span>
+        {hasPrevMonth ? (
+          <span className={dashboardTotals.net - dashboardTotals.prevNet >= 0 ? "nw-mom gain" : "nw-mom loss"}>
+            {signedMoney(dashboardTotals.net - dashboardTotals.prevNet)} over last month
+          </span>
+        ) : (
+          <span className="nw-mom start">Your starting point · {monthLabel(dashboardState.selectedMonth)}</span>
+        )}
         {chartValues.length >= 2 && (() => {
           const pts = chartValues.map((v,i) => {
             const x = (i/(chartValues.length-1))*300;
@@ -360,6 +368,8 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
           </div>
         )}
       </section>
+
+      {setupCard}
 
       <InsightsStrip state={dashboardState} totals={dashboardTotals} openInsights={()=>setInsightsOpen?.(true)} />
 
@@ -425,13 +435,17 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                 <p>3-month weighted trend</p>
                 <h2>Momentum</h2>
               </div>
-              <strong>{animatedMomentum >= 0 ? "+" : ""}{Math.round(animatedMomentum)}%</strong>
+              <strong>{hasTrend ? `${animatedMomentum >= 0 ? "+" : ""}${Math.round(animatedMomentum)}%` : "—"}</strong>
             </div>
-            <svg viewBox="0 0 300 140" className="minimal-trend-svg" onClick={()=>setHistoryMetric("net")}>
-              <polyline points={points} />
-            </svg>
+            {hasTrend ? (
+              <svg viewBox="0 0 300 140" className="minimal-trend-svg" onClick={()=>setHistoryMetric("net")}>
+                <polyline points={points} />
+              </svg>
+            ) : (
+              <p className="momentum-empty">Update your balances next month and your trend will appear here.</p>
+            )}
             <span className="feature-caption">
-              {animatedMomentum >= 10 ? "Strong positive trend" : animatedMomentum >= 0 ? "Positive trend" : "Negative trend — review your goals"}
+              {!hasTrend ? "Needs two months of balances" : animatedMomentum >= 10 ? "Strong positive trend" : animatedMomentum >= 0 ? "Positive trend" : "Negative trend — review your goals"}
             </span>
           </article>
 

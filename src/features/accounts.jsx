@@ -5,8 +5,9 @@ import { Card, EmptyState, MonthBar, ScreenTitle } from "../components/ui";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/dates";
 import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
+import { PRO_LIMITS } from "../config";
 
-export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, saveSnapshot, autoSaveMonthSnapshot, isDemo=false, showConfirm }) {
+export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, setHistoryMetric, saveSnapshot, autoSaveMonthSnapshot, isDemo=false, showConfirm, isPro=false, showUpgrade }) {
   const [editingBalances, setEditingBalances] = useState(false);
   const [assetMenuOpen, setAssetMenuOpen] = useState(false);
   const [hasUnsavedBalances, setHasUnsavedBalances] = useState(false);
@@ -48,7 +49,9 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
   const accountsWithPrev = displayedAccounts.map(account => {
     const prevAccount = prevSnapshot?.accounts?.find(a => a.id === account.id);
     const previous = prevAccount ? Number(prevAccount.balance || 0) : 0;
-    return { ...account, previous };
+    // No saved balance last month: nothing to compare against, so the row
+    // says "Starting balance" instead of showing the whole balance as a gain.
+    return { ...account, previous, noPrevious: !prevAccount };
   });
 
   const assets = accountsWithPrev.filter(a => a.kind === "asset");
@@ -262,13 +265,23 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
         </div>
       )}
 
+      {!isPro && !isDemo && state.accounts.length >= PRO_LIMITS.accounts - 2 && (
+        <div className="free-usage-row">
+          <span>
+            <strong>{Math.min(state.accounts.length, PRO_LIMITS.accounts)} of {PRO_LIMITS.accounts}</strong> free accounts used
+            <small> · assets and debts count together</small>
+          </span>
+          <button type="button" onClick={() => showUpgrade?.("accounts")}>Get more</button>
+        </div>
+      )}
+
       {state.accounts.length === 0 ? (
         <EmptyState icon="💼" title="No accounts yet" text="Add assets and debts to calculate net worth." action="Add account" onClick={()=>openAddAccount("asset")}/>
       ) : (
         <>
           <AccountGroup
             title={`Assets (${assets.length})`}
-            sub="Compared to last month"
+            sub={prevSnapshot ? "Compared to last month" : `Starting balances for ${monthLabel(state.selectedMonth)}`}
             accounts={assets}
             updateBalance={updateBalance}
             readOnly={!!selectedSnapshot && !editingBalances}
@@ -279,7 +292,7 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
           />
           <AccountGroup
             title={`Debts (${debts.length})`}
-            sub="Compared to last month"
+            sub={prevSnapshot ? "Compared to last month" : `Starting balances for ${monthLabel(state.selectedMonth)}`}
             accounts={debts}
             updateBalance={updateBalance}
             readOnly={!!selectedSnapshot && !editingBalances}
@@ -374,14 +387,14 @@ export function AccountGroup({ title, sub, accounts, updateBalance, readOnly, ed
         // Colour by impact, not direction: for debts a decrease is good (green)
         // and an increase is bad (red) — the inverse of assets.
         const isGood = a.kind === "debt" ? delta < 0 : delta > 0;
-        const deltaClass = delta === 0 ? "flat" : isGood ? "up" : "down";
+        const deltaClass = a.noPrevious || delta === 0 ? "flat" : isGood ? "up" : "down";
         return (
           <div className="account-row-v2" key={a.id}>
             <div className={`round-icon ${a.kind === "debt" ? "debt" : "asset"}`}>{a.icon || (a.kind==="debt" ? "💳" : "💼")}</div>
             <div className="account-row-v2-main">
               <strong className="account-row-v2-name">{a.name}</strong>
               <span className={`account-row-v2-delta ${deltaClass}`}>
-                {delta === 0 ? "— No change" : `${isUp ? "▲" : "▼"} ${isUp ? "+" : "-"}${money(deltaAbs)}`}
+                {a.noPrevious ? "Starting balance" : delta === 0 ? "— No change" : `${isUp ? "▲" : "▼"} ${isUp ? "+" : "-"}${money(deltaAbs)}`}
               </span>
             </div>
             <div className="account-actions-wrap">

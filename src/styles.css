@@ -10597,3 +10597,66 @@ button.gu-drawer-row:hover { background: var(--bg); }
 .page-footer-link:active { color: var(--text); }
 .page-footer-link:hover svg,
 .page-footer-link:active svg { transform: translateX(3px); opacity: 1; }
+
+/* ── First-month dashboard: honest "starting point" states ── */
+.nw-mom.start { color: rgba(255,255,255,.72); font-weight: 700; }
+.dark-momentum-card .momentum-empty {
+  margin: 28px 0 22px;
+  color: rgba(255,255,255,.78);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+/* Setup steps as an inline Overview card instead of a blocking modal */
+.tips-modal.tips-inline {
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  margin: 0 0 18px;
+  padding: 22px 18px 14px;
+  text-align: left;
+  box-shadow: 0 12px 32px rgba(0,0,0,.08);
+  animation: none;
+}
+.tips-modal.tips-inline h2 { font-size: 19px; padding-right: 36px; }
+.tips-modal.tips-inline p { margin-bottom: 14px; }
+.tips-modal.tips-inline .tips-later { display: block; margin: 10px auto 0; }
+.snapshot-celebration-banner .snapshot-celebration-cta {
+  background: #fff;
+  color: var(--green);
+  opacity: 1;
+  font-size: 14px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+
+/* Free plan usage, shown on Accounts before the limit is hit */
+.free-usage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--text);
+}
+.free-usage-row small { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+.free-usage-row button {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tips-modal.tips-inline .tips-steps button { text-align: left; }
+.minimal-networth-card .nw-mom.start { color: rgba(255,255,255,.72) !important; }

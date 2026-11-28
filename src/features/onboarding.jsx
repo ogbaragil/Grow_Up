@@ -2,8 +2,9 @@ import { getCurrentAge } from "../lib/user";
 import { CURRENCY_OPTIONS, currencySign, money } from "../lib/money";
 import React, { useMemo, useState } from "react";
 import { safeId } from "../state/normalize";
-import { monthKey } from "../lib/dates";
+import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
+import { PRO_LIMITS } from "../config";
 
 export const PRIMARY_GOAL_OPTIONS = [
   { value: "debt",    icon: "⚡", label: "Pay off debt",              sub: "Get out of debt faster" },
@@ -310,7 +311,9 @@ export function OnboardingWizard({ state, setState, onComplete }) {
 
   // ── Step 4 — Expenses (chip-first: tap a chip to add a row) ──
   if (step === 4) {
-    const MAX_EXPENSES = 5;
+    // Income + expenses all become cash flow items, so keep the total within
+    // the free plan's limit rather than creating more items than it allows.
+    const MAX_EXPENSES = Math.max(1, PRO_LIMITS.transactions - (num(profile.income) > 0 ? 1 : 0));
     const atCap = profile.expenses.length >= MAX_EXPENSES;
     const usedNames = new Set(profile.expenses.map(e => e.name));
 
@@ -510,8 +513,9 @@ export function WizardScreen({ children, step, total, progress, onBack, onNext, 
 }
 
 export function OnboardingTips({ state, setState, setTab }) {
-  // Session-scoped snooze: tapping a step or "Maybe later" hides the modal until the
-  // next app launch; the × dismisses it permanently (state.onboardingDismissed).
+  // Inline setup card on the Overview (not a modal, so it never covers the
+  // dashboard). "Hide for now" hides it until the next app launch; the ×
+  // dismisses it permanently (state.onboardingDismissed).
   const [snoozed, setSnoozed] = useState(() => {
     try { return sessionStorage.getItem("growup_tips_snoozed") === "1"; } catch { return false; }
   });
@@ -521,6 +525,15 @@ export function OnboardingTips({ state, setState, setTab }) {
   };
   const dismissForever = () => setState(s => ({ ...s, onboardingDismissed: true }));
 
+  const prevMonth = addMonths(state.selectedMonth || monthKey(), -1);
+  const prevLabel = monthLabel(prevMonth);
+  // Same path as the backfill prompt: jump to last month on Accounts with the
+  // balance editor already open.
+  const goBackfill = () => {
+    setState(s => ({ ...s, selectedMonth: prevMonth, backfillIntent: true, firstSnapshotCelebrationDismissed: true }));
+    setTab("assets");
+  };
+
   const accountsDone  = (state.accounts || []).length >= 2;
   const snapshotsDone = Object.keys(state.monthSnapshots || {}).length >= 2;
   const cashDone      = (state.transactions || []).length >= 2;
@@ -528,61 +541,60 @@ export function OnboardingTips({ state, setState, setTab }) {
 
   const steps = [
     { key:"accounts",  done: accountsDone,  title:"Add your accounts",           detail:"Start with the assets and debts that drive your net worth.", tab:"assets" },
-    { key:"snapshots", done: snapshotsDone, title:"Save two months of balances", detail:"Save this month, then switch the selector back one month and save again — two months unlock trends, forecasting and the history table.", tab:"assets" },
+    { key:"snapshots", done: snapshotsDone, title:"Add last month's balances", detail:`Your ${prevLabel} balances, roughly. You'll see your first trend straight away.`, action: goBackfill },
     { key:"cash",      done: cashDone,      title:"Add cash flow",               detail:"Salary, rent, subscriptions and recurring bills make your insights smarter.", tab:"cash" },
     { key:"goals",     done: goalsDone,     title:"Create one goal",             detail:"A single target gives the timeline something meaningful to project.", tab:"goals" },
   ];
   const completeCount = steps.filter(s => s.done).length;
   const remaining = steps.filter(s => !s.done);
 
-  // First-snapshot celebration is a brief, separate nudge — independent of the tips modal.
-  const snapshotCount = Object.keys(state.monthSnapshots || {}).length;
-  const showCelebration = snapshotCount === 1 && !state.firstSnapshotCelebrationDismissed;
-
   const showTips = !state.onboardingDismissed && !snoozed && remaining.length > 0;
-  if (!showCelebration && !showTips) return null;
 
-  const goTo = (tab) => { snooze(); setTab(tab); };
+  // After the setup card is gone, keep one small, actionable nudge for the
+  // single most valuable step (a second month of balances).
+  const snapshotCount = Object.keys(state.monthSnapshots || {}).length;
+  const showBackfillNudge = !showTips && snapshotCount === 1 && !state.firstSnapshotCelebrationDismissed;
+
+  if (!showTips && !showBackfillNudge) return null;
+
+  if (showBackfillNudge) return (
+    <div className="snapshot-celebration-banner">
+      <span>See your first trend today: add your {prevLabel} balances.</span>
+      <button type="button" className="snapshot-celebration-cta" onClick={goBackfill}>Add</button>
+      <button type="button" aria-label="Dismiss" onClick={() => setState(s => ({ ...s, firstSnapshotCelebrationDismissed: true }))}>×</button>
+    </div>
+  );
+
+  const runStep = (step) => {
+    if (step.action) step.action();
+    else setTab(step.tab);
+  };
 
   return (
-    <>
-      {showCelebration && (
-        <div className="snapshot-celebration-banner">
-          <span>First snapshot saved 🎉 Switch back one month and save last month's balances to unlock trends and forecasting right now.</span>
-          <button onClick={() => setState(s => ({ ...s, firstSnapshotCelebrationDismissed: true }))}>×</button>
-        </div>
-      )}
+    <section className="tips-modal tips-inline" aria-label="Recommended setup steps">
+      <button type="button" className="tips-close" aria-label="Dismiss setup steps" onClick={dismissForever}>×</button>
+      <h2>{completeCount > 0 ? "You're almost set up" : "Get the best from Grow UP"}</h2>
+      <p>{remaining.length === 1
+        ? "One last recommended step to unlock the full picture."
+        : `${remaining.length} recommended steps to unlock trends, forecasting and insights.`}</p>
 
-      {showTips && (
-        <div className="tips-backdrop" onClick={snooze}>
-          <div className="tips-modal" role="dialog" aria-modal="true" aria-label="Recommended setup steps" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="tips-close" aria-label="Dismiss" onClick={dismissForever}>×</button>
-            <div className="tips-emoji" aria-hidden="true">🌱</div>
-            <h2>{completeCount > 0 ? "You're almost set up" : "Get the best from Grow UP"}</h2>
-            <p>{remaining.length === 1
-              ? "One last recommended step to unlock the full picture."
-              : `${remaining.length} recommended steps to unlock trends, forecasting and insights.`}</p>
+      <div className="tips-progress"><i style={{ width: `${(completeCount / steps.length) * 100}%` }} /></div>
+      <span className="tips-progress-label">{completeCount} of {steps.length} done</span>
 
-            <div className="tips-progress"><i style={{ width: `${(completeCount / steps.length) * 100}%` }} /></div>
-            <span className="tips-progress-label">{completeCount} of {steps.length} done</span>
-
-            <div className="tips-steps">
-              {remaining.map((step) => (
-                <button type="button" key={step.key} onClick={() => goTo(step.tab)}>
-                  <span aria-hidden="true">○</span>
-                  <div>
-                    <strong>{step.title}</strong>
-                    <small>{step.detail}</small>
-                  </div>
-                  <em aria-hidden="true">→</em>
-                </button>
-              ))}
+      <div className="tips-steps">
+        {remaining.map((step) => (
+          <button type="button" key={step.key} onClick={() => runStep(step)}>
+            <span aria-hidden="true">○</span>
+            <div>
+              <strong>{step.title}</strong>
+              <small>{step.detail}</small>
             </div>
+            <em aria-hidden="true">→</em>
+          </button>
+        ))}
+      </div>
 
-            <button type="button" className="tips-later" onClick={snooze}>Maybe later</button>
-          </div>
-        </div>
-      )}
-    </>
+      <button type="button" className="tips-later" onClick={snooze}>Hide for now</button>
+    </section>
   );
 }

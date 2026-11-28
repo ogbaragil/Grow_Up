@@ -14,9 +14,9 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
   const saving = Math.round((1 - annual / (monthly * 12)) * 100);
 
   const reasonMessages = {
-    accounts: `Free plan includes up to ${PRO_LIMITS.accounts} accounts.`,
-    goals: `Free plan includes up to ${PRO_LIMITS.goals} active goals.`,
-    transactions: `Free plan includes up to ${PRO_LIMITS.transactions} transactions.`,
+    accounts: `You've used all ${PRO_LIMITS.accounts} free accounts (assets and debts count together). Pro gives you unlimited.`,
+    goals: `You've used all ${PRO_LIMITS.goals} free goals. Pro gives you unlimited.`,
+    transactions: `You've used all ${PRO_LIMITS.transactions} free cash flow items. Pro gives you unlimited.`,
     timeline: "Wealth Timeline is a Pro feature.",
     insights: "Grow UP Insights is a Pro feature.",
     compound: "Compound Wealth calculator is a Pro feature.",
@@ -117,7 +117,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
 
         {reason && reasonMessages[reason] && (
           <div className="upgrade-reason">
-            <span>⚠️</span> {reasonMessages[reason]} Upgrade to continue.
+            {reasonMessages[reason]}
           </div>
         )}
 

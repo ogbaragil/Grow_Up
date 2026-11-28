@@ -14,7 +14,7 @@ export const STRIPE_PRICES = {
   monthly: import.meta.env.VITE_STRIPE_PRICE_MONTHLY || "price_1TeUDkHnS0FyPv2zI0oBKPEj",  // A$3.99/month
   annual:  import.meta.env.VITE_STRIPE_PRICE_ANNUAL  || "price_1TeUFAHnS0FyPv2z8H92AS7S",  // A$39.99/year
 };
-export const PRO_LIMITS = { accounts: 3, goals: 2, transactions: 5, snapshotMonths: 3 };
+export const PRO_LIMITS = { accounts: 6, goals: 2, transactions: 5, snapshotMonths: 3 };
 export const PRO_FEATURES = [
   "Unlimited accounts, goals & transactions",
   "Full snapshot history (no 3-month cap)",

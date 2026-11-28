@@ -462,7 +462,9 @@ export function App() {
     return (
       <>
         <AuthScreen enterDemoMode={enterDemoMode} initialMode={authIntent === "signup" ? "signUp" : "signIn"} />
-        <InstallPrompt show />
+        {/* No install prompt here: on phones it covered the sign-in form and the
+            "Explore demo" button. It now appears on the Overview from the
+            third app launch (see useInstallPrompt). */}
       </>
     );
   }
@@ -519,12 +521,16 @@ export function App() {
           <HistoryPage {...common} metric={historyMetric} setHistoryMetric={setHistoryMetric} />
         ) : (
           <>
-            {tab === "overview" && !demoMode && (
-              <OnboardingTips state={state} setState={setState} setTab={setTab} />
-            )}
-
             {tab === "overview" && (
-              <MinimalOverview {...common} setTab={setTab} isDemo={demoMode} isPro={isPro} showUpgrade={showUpgrade} exitDemoMode={exitDemoMode} />
+              <MinimalOverview
+                {...common}
+                setTab={setTab}
+                isDemo={demoMode}
+                isPro={isPro}
+                showUpgrade={showUpgrade}
+                exitDemoMode={exitDemoMode}
+                setupCard={!demoMode ? <OnboardingTips state={state} setState={setState} setTab={setTab} /> : null}
+              />
             )}
             {tab === "assets" && <AssetsDebts {...common} />}
             {tab === "cash" && <CashFlow {...common} />}

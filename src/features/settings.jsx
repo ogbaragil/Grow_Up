@@ -1,6 +1,6 @@
 import { getCurrentAge } from "../lib/user";
 import { timeAgo } from "../lib/dates";
-import { createPortalSession } from "../config";
+import { createPortalSession, PRO_LIMITS } from "../config";
 import { isNativeIOS, openManageSubscriptions } from "../lib/iap";
 import { CURRENCY_OPTIONS } from "../lib/money";
 import React from "react";
@@ -58,7 +58,7 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
         <div className="settings-row-head">
           <div>
             <h2>Subscription</h2>
-            <p>{isPro ? "Grow UP Pro — active" : "Free plan · 3 accounts, 2 goals, 5 transactions"}</p>
+            <p>{isPro ? "Grow UP Pro — active" : `Free plan · ${PRO_LIMITS.accounts} accounts, ${PRO_LIMITS.goals} goals, ${PRO_LIMITS.transactions} cash flow items`}</p>
           </div>
           {isPro ? (
             <button
