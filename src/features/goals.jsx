@@ -221,7 +221,7 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
   const pct = Math.round(calc.progress);
   const forecast = estimateGoalCompletion(g, state, calc, totals);
   const calcWithRate = { ...calc, monthlyRate: forecast.monthlyRate || 0 };
-  const status = goalStatus(calcWithRate, g);
+  const status = goalStatus(calcWithRate, g, forecast);
   const isNearlyDone = pct >= 80 && pct < 100;
   const isComplete = pct >= 100;
 
