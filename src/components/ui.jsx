@@ -5,7 +5,7 @@ import { addMonths, canMoveToMonth, monthLabel } from "../lib/dates";
 export function ScreenTitle({ title, sub, setMenuOpen, back, action }) {
   return (
     <section className="page-header">
-      {back && <button className="round-nav-btn" onClick={back}><ArrowLeft size={24}/></button>}
+      {back && <button className="round-nav-btn" onClick={back} aria-label="Back"><ArrowLeft size={24}/></button>}
       <div className="title-block">
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}

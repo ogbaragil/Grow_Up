@@ -1,10 +1,13 @@
 import React, { useState } from "react";
+import { useScrollLock } from "../hooks/useScrollLock";
 import { Trash2, X } from "lucide-react";
 import { PRO_LIMITS } from "../config";
 import { goalColorForType, goalIconForType } from "../lib/goals";
 import { money } from "../lib/money";
 import { monthKey } from "../lib/dates";
 import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId } from "../state/normalize";
+
+const EDITOR_NOUN = { account: "account", transaction: "cash flow item", goal: "goal" };
 
 export const ACCOUNT_PRESETS = {
   asset: [
@@ -114,6 +117,7 @@ export function EmojiPicker({ value, onChange }) {
 }
 
 export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthSnapshot, totals, isPro, showUpgrade }) {
+  useScrollLock(true);
   const item = editor.item || {};
   const isNew = !item.id;
   const [presetPicked, setPresetPicked] = useState(!isNew);
@@ -299,8 +303,8 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
       <div className="modal-backdrop">
         <div className="editor-modal">
           <div className="modal-head">
-            <h2>Add {editor.type}</h2>
-            <button onClick={() => setEditor(null)}><X/></button>
+            <h2>Add {EDITOR_NOUN[editor.type] || editor.type}</h2>
+            <button onClick={() => setEditor(null)} aria-label="Close"><X/></button>
           </div>
           {editor.type === "account" && (
             <div className="preset-kind-toggle">
@@ -328,7 +332,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
   return (
     <div className="modal-backdrop">
       <div className="editor-modal">
-        <div className="modal-head"><h2>{item.id ? "Edit" : "Add"} {editor.type}</h2><button onClick={()=>setEditor(null)}><X/></button></div>
+        <div className="modal-head"><h2>{item.id ? "Edit" : "Add"} {EDITOR_NOUN[editor.type] || editor.type}</h2><button onClick={()=>setEditor(null)} aria-label="Close"><X/></button></div>
         {isNew && (
           <button type="button" className="quickadd-back" onClick={() => setPresetPicked(false)}>
             ← Back to suggestions
@@ -375,7 +379,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
               <option value="accountGrowth">Account Growth Goal</option>
               <option value="debtPayoff">Debt Payoff Goal</option>
               <option value="savings">Savings Goal</option>
-              <option value="fire" disabled={!isPro}>FIRE / Financial Independence{!isPro ? " (Pro)" : ""}</option>
+              <option value="fire">FIRE / Financial Independence</option>
             </select>
           </label>
           {form.goalType === "netWorth" ? (
@@ -432,7 +436,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
               setEditor(null);
             }}
           >
-            <Trash2 size={16}/> Delete transaction
+            <Trash2 size={16}/> Delete item
           </button>
         )}
       </div>

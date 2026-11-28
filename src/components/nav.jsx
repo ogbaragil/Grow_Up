@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { useScrollLock } from "../hooks/useScrollLock";
 import { Home, CreditCard, Repeat2, Target, TrendingUp, X, UploadCloud, DownloadCloud, SlidersHorizontal, Shield, FileText, FlaskConical, LogOut, Lightbulb, Calculator, Moon, ChevronRight, CheckCircle2, History, CloudOff } from "lucide-react";
 import { timeAgo } from "../lib/dates";
 import { Goals } from "../features/goals";
@@ -9,7 +10,7 @@ export function BottomNav({ tab, setTab }) {
     ["overview", Home, "Overview"],
     ["assets", CreditCard, "Accounts"],
     ["cash", Repeat2, "Cash Flow"],
-    ["goals", Target, "Wealth Goals"],
+    ["goals", Target, "Goals"],
   ];
   return (
     <nav className="bottom-nav">
@@ -24,6 +25,7 @@ export function BottomNav({ tab, setTab }) {
 
 
 export function MenuSheet({ state, setMenuOpen, setTab, update, saveSnapshot, restoreSnapshot, session, displayName, signOut, isDemo=false, enterDemoMode, exitDemoMode, setTimelineOpen, setInsightsOpen, setCompoundOpen, setHistoryMetric, tab, isPro=false }) {
+  useScrollLock(true);
   // "More" bottom sheet: account card, the analysis tools, preview mode and
   // Settings. Backup, theme, legal and sign out live in Settings only.
   const close = () => setMenuOpen(false);
@@ -65,9 +67,9 @@ export function MenuSheet({ state, setMenuOpen, setTab, update, saveSnapshot, re
         </div>
 
         <button type="button" className="more-account" onClick={openSettings}>
-          <span className="more-avatar" aria-hidden="true">{(displayName || "?")[0].toUpperCase()}</span>
+          <span className="more-avatar" aria-hidden="true">{(displayName || session?.user?.email || "?")[0].toUpperCase()}</span>
           <span className="more-id">
-            <strong>{displayName || "Grow UP"}</strong>
+            <strong>{displayName || "Your account"}</strong>
             <small>{session?.user?.email || (isDemo ? "Demo mode" : "Not signed in")}</small>
           </span>
           <span className={`more-plan${isPro ? " pro" : ""}`}>{isDemo ? "Demo" : isPro ? "✦ Pro" : "Free"}</span>
