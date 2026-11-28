@@ -21,9 +21,10 @@ export function ToastProvider({ children }) {
     return () => window.removeEventListener("growup-toast", handler);
   }, [addToast]);
 
-  const showConfirm = useCallback((message) => new Promise(resolve => {
+  // Optional second argument: { title, confirmLabel, danger }.
+  const showConfirm = useCallback((message, options = {}) => new Promise(resolve => {
     confirmResolver.current = resolve;
-    setConfirmRequest({ message:String(message || "Are you sure?") });
+    setConfirmRequest({ message:String(message || "Are you sure?"), ...options });
   }), []);
 
   const resolveConfirm = useCallback((value) => {
@@ -39,7 +40,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={value}>
       {children}
       <ToastContainer toasts={toasts} />
-      {confirmRequest && <ConfirmModal message={confirmRequest.message} onCancel={()=>resolveConfirm(false)} onConfirm={()=>resolveConfirm(true)} />}
+      {confirmRequest && <ConfirmModal message={confirmRequest.message} title={confirmRequest.title} confirmLabel={confirmRequest.confirmLabel} danger={confirmRequest.danger} onCancel={()=>resolveConfirm(false)} onConfirm={()=>resolveConfirm(true)} />}
     </ToastContext.Provider>
   );
 }
@@ -58,16 +59,16 @@ export function ToastContainer({ toasts }) {
   </div>;
 }
 
-export function ConfirmModal({ message, onCancel, onConfirm }) {
+export function ConfirmModal({ message, title, confirmLabel, danger = false, onCancel, onConfirm }) {
   useScrollLock(true);
   return (
     <div className="modal-backdrop confirm-backdrop">
       <div className="confirm-modal" role="dialog" aria-modal="true">
-        <h2>Confirm action</h2>
+        <h2>{title || "Confirm action"}</h2>
         <p>{message}</p>
         <div className="confirm-actions">
           <button onClick={onCancel}>Cancel</button>
-          <button className="primary" onClick={onConfirm}>Continue</button>
+          <button className={danger ? "primary confirm-danger" : "primary"} onClick={onConfirm}>{confirmLabel || "Continue"}</button>
         </div>
       </div>
     </div>
