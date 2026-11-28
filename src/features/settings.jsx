@@ -239,10 +239,10 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
           ? "One email a day at most. Bills and goals arrive together."
           : "Sign in to get reminder emails."}
       >
-        <Row icon={Bell} tone="green" title="Emails from Grow UP"
+        <Row icon={Bell} tone="green" title="Email reminders"
           sub={signedIn ? (remindersOn ? `On · ${session.user.email}` : "Off") : "Sign in to turn on"}>
           <Switch
-            label="Emails from Grow UP"
+            label="Email reminders"
             checked={remindersOn}
             disabled={!signedIn || isDemo || savingEmail}
             onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Emails are on." : "Emails are off. You won't get updates or reminders.")}
