@@ -16,13 +16,10 @@ export const STRIPE_PRICES = {
 };
 export const PRO_LIMITS = { accounts: 6, goals: 2, transactions: 5, snapshotMonths: 3 };
 export const PRO_FEATURES = [
-  "Unlimited accounts, goals & transactions",
-  "Full snapshot history (no 3-month cap)",
+  "Unlimited accounts, goals & cash flow items",
   "Wealth Timeline & scenarios",
   "Grow UP Insights",
   "Compound Wealth calculator",
-  "FIRE financial independence goal",
-  "CSV export",
 ];
 
 export async function createCheckoutSession(plan, session) {
