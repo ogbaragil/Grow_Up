@@ -11378,3 +11378,88 @@ button.gu-drawer-row:hover { background: var(--bg); }
 :root[data-theme="dark"] .cx-cta .primary,
 :root[data-theme="dark"] .cx-lock .primary { background: linear-gradient(135deg, #2F8F5B, #237A4B) !important; }
 .cx-milestone small { white-space: nowrap; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Goal cards — one graphite card style, colour only as an accent
+   (ring, bar, icon). Replaces the five saturated gradients.
+   ═══════════════════════════════════════════════════════════════════════ */
+.goal-card-v2,
+.overview-goal-card-v2 {
+  background:
+    radial-gradient(circle at 92% 0%, rgba(255,255,255,.10), transparent 42%),
+    linear-gradient(135deg, #15181D 0%, #23272F 100%) !important;
+  border: 1px solid rgba(255,255,255,.06) !important;
+  box-shadow: 0 16px 40px rgba(16,18,20,.16) !important;
+}
+:root[data-theme="dark"] .goal-card-v2,
+:root[data-theme="dark"] .overview-goal-card-v2 {
+  background: linear-gradient(135deg, #1b2335 0%, #26304a 100%) !important;
+  border-color: rgba(255,255,255,.08) !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.35) !important;
+}
+.goal-card-v2.nearly-done,
+.goal-card-v2.complete { box-shadow: 0 16px 40px rgba(16,18,20,.16), inset 0 0 0 1.5px var(--goal-accent) !important; }
+.goal-card-v2.archived-v2 { opacity: .72; }
+.goal-v2-emoji, .overview-goal-emoji { color: var(--goal-accent, #fff) !important; }
+.goal-v2-bar-fill, .overview-goal-bar-fill { background: var(--goal-accent, rgba(255,255,255,.8)) !important; }
+.goal-v2-status.complete { color: #86E3AE; }
+.goal-v2-status.warning { color: #F6B4A6; }
+.overview-goal-card-v2:focus-visible { outline: 3px solid #6FD39C; outline-offset: 3px; }
+
+/* Paywall: one primary action, the price it leads to, and a quiet text link */
+.upgrade-cta-group { gap: 6px; }
+.upgrade-cta-then { margin: 2px 4px 0; font-size: 12.5px; line-height: 1.4; font-weight: 650; color: var(--muted); text-align: center; }
+.upgrade-cta-secondary.upgrade-cta-link {
+  width: auto; align-self: center; padding: 8px 10px; border: none; border-radius: 10px; background: none !important;
+  color: var(--text); font-size: 14px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px;
+}
+:root[data-theme="dark"] .upgrade-cta-group { background: linear-gradient(rgba(17,26,44,0), var(--card) 22%); }
+.upgrade-features { margin-bottom: 18px; }
+
+/* Overview carousel: no clipped-shadow band, slides as wide as the cards above
+   (with a small peek), heights follow the content. */
+.feature-track { padding: 2px 2px 26px !important; margin-bottom: -18px; gap: 12px !important; }
+.feature-slide {
+  width: calc(100% - 28px) !important; min-width: calc(100% - 28px) !important;
+  box-shadow: 0 10px 24px rgba(16,18,20,.08) !important;
+}
+.dark-momentum-card, .minimal-upcoming-card, .minimal-cash-snapshot-card { min-height: 0 !important; }
+.minimal-feature-carousel { padding-right: 0 !important; }
+:root[data-theme="dark"] .feature-slide { box-shadow: 0 10px 24px rgba(0,0,0,.28) !important; }
+
+/* Cash Flow: income split bar and ranked spending list (brand colours only) */
+.cf-split-bar { display: flex; height: 12px; margin: 14px 0 12px; border-radius: 999px; overflow: hidden; background: rgba(127,127,127,.14); }
+.cf-split-bar i { display: block; height: 100%; }
+.cf-split-bar i.spent, .cf-split-legend i.spent { background: #34373C; }
+.cf-split-bar i.left, .cf-split-legend i.left { background: #2F8F5B; }
+:root[data-theme="dark"] .cf-split-bar i.spent, :root[data-theme="dark"] .cf-split-legend i.spent { background: #8A90A0; }
+:root[data-theme="dark"] .cf-split-bar i.left, :root[data-theme="dark"] .cf-split-legend i.left { background: #4FC98A; }
+.cf-split-legend { display: grid; gap: 8px; }
+.cf-split-legend > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 750; }
+.cf-split-legend span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.cf-split-legend i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.cf-split-legend b { font-variant-numeric: tabular-nums; }
+
+.cf-spend-head h2 { margin: 0; }
+.cf-spend-head p { margin: 2px 0 0; font-size: 13px; font-weight: 650; color: var(--muted); }
+.cf-spend-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.cf-spend-row { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
+.cf-spend-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 17px; background: rgba(47,143,91,.1); color: #237A4B; }
+:root[data-theme="dark"] .cf-spend-icon { background: rgba(79,201,138,.14); color: #6FD39C; }
+.cf-spend-main { min-width: 0; }
+.cf-spend-line { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.cf-spend-line strong { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-spend-line b { font-weight: 850; font-variant-numeric: tabular-nums; flex: none; }
+.cf-spend-bar { height: 6px; margin: 6px 0 4px; border-radius: 999px; background: rgba(127,127,127,.14); overflow: hidden; }
+.cf-spend-bar i { display: block; height: 100%; border-radius: 999px; background: #2F8F5B; }
+:root[data-theme="dark"] .cf-spend-bar i { background: #4FC98A; }
+.cf-spend-main small { font-size: 12px; font-weight: 650; color: var(--muted); }
+.cf-spend-foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* One FAB colour: green in both themes; open state is graphite, not indigo */
+.fab:not(.edit-active) { background: linear-gradient(135deg, #2F8F5B, #237A4B) !important; color: #fff !important; box-shadow: 0 18px 40px rgba(35,122,75,.32) !important; }
+.fab.edit-active { background: linear-gradient(135deg, #15181D, #23272F) !important; color: #fff !important; }
+:root[data-theme="dark"] .fab.edit-active { background: #3A4256 !important; }
+
+.insights-strip-scroll > .insight-dashboard-card:only-child { flex-basis: 100%; }
+.dark-momentum-card .minimal-trend-svg polyline { stroke: #6FD39C !important; }
