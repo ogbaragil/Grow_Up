@@ -174,7 +174,7 @@ export function selectSmartDashboardGoal(goals, dashboardState, dashboardTotals,
     const forecast = estimateGoalCompletion(goal, dashboardState, calc, dashboardTotals);
     const progress = Number(calc.progress || 0);
     const deadlineMs = goal.deadline ? new Date(goal.deadline).getTime() - Date.now() : null;
-    const status = goalStatus(calc, goal);
+    const status = goalStatus(calc, goal, forecast);
     return { goal, calc, forecast, index, progress, deadlineMs, status };
   });
 

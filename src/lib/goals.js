@@ -321,12 +321,23 @@ export function refineDebtPayoffCalcWithHistory(goal, state, calc) {
   };
 }
 
-export function goalStatus(calc, goal) {
+// A goal whose balance has gone the wrong way over its recent history (the
+// forecast found no month it was worse off than now, and the trend is
+// negative). Goals, Overview and Insights all use this, so they agree.
+export function isMovingAway(forecast) {
+  return forecast?.label === "No clear ETA" && Number(forecast.monthlyRate) < 0;
+}
+
+export function goalStatus(calc, goal, forecast = null) {
   if (calc.progress >= 100) {
     return { kind:"complete", icon:"🎉", label:"Complete!", detail:"Goal reached" };
   }
   if (calc.noTarget) {
     return { kind:"active", icon:"⚙️", label:"Set a target", detail:"Enter a target to track progress" };
+  }
+  const deadlinePassed = goal.deadline && new Date(goal.deadline) <= new Date();
+  if (isMovingAway(forecast) && !deadlinePassed) {
+    return { kind:"warning", icon:"↘", label:"Moving away", detail:"The balance has gone the wrong way recently" };
   }
 
   const pct = Math.round(calc.progress || 0);

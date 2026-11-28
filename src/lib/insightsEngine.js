@@ -255,14 +255,14 @@ export function goalPace(state, totals) {
     let calc = calculateGoalProgress(goal, totals, accounts);
     calc = refineDebtPayoffCalcWithHistory(goal, state, calc);
     const forecast = estimateGoalCompletion(goal, state, calc, totals);
-    const status = goalStatus({ ...calc, monthlyRate: forecast.monthlyRate || 0 }, goal);
+    const status = goalStatus({ ...calc, monthlyRate: forecast.monthlyRate || 0 }, goal, forecast);
     const pct = Math.round(Number(calc.progress || 0));
     const need = Number(calc.monthlyNeeded || 0);
     const rate = Math.max(0, Number(forecast.monthlyRate || 0));
     let state_ = "tracking";
     if (status.label === "Complete!" || pct >= 100) state_ = "done";
     else if (status.label === "Behind pace" || status.label === "Deadline passed") state_ = "behind";
-    else if (forecast.kind === "warning" && forecast.label === "No clear ETA") state_ = "away";
+    else if (status.label === "Moving away") state_ = "away";
     else if (status.label === "Ahead of pace") state_ = "ahead";
     else if (status.label === "On track" || status.label === "Nearly there") state_ = "on";
     else if (forecast.label === "Need more history" || forecast.label === "No forecast yet" || calc.noTarget) state_ = "data";
