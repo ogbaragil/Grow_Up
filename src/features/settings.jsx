@@ -13,7 +13,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { ScreenTitle } from "../components/ui";
 import { useConfirm, useToast } from "../context/ToastContext";
 import { loadEmailReminderPreferences, saveEmailReminderPreferences } from "./notifications";
-import { STORAGE_KEY } from "../state/useGrowState";
+import { STORAGE_KEY, setResetSkip } from "../state/useGrowState";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const BIRTH_YEARS = (() => {
@@ -187,6 +187,10 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
     Object.keys(localStorage)
       .filter(key => key.startsWith("growup_"))
       .forEach(key => localStorage.removeItem(key));
+    // Stop the next boot's auto-restore from pulling the cloud backup straight
+    // back down. Set after the wipe, in sessionStorage, so it survives both.
+    // The cloud backup itself is never touched; Restore in Settings still works.
+    if (session?.user?.id && !isDemo) setResetSkip(session.user.id);
     location.reload();
   };
 
