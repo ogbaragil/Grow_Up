@@ -11328,3 +11328,67 @@ button.gu-drawer-row:hover { background: var(--bg); }
 .minimal-split-card button span { color: var(--muted) !important; }
 :root:not([data-theme="dark"]) .mom.good { color: #1F6E43 !important; }
 :root:not([data-theme="dark"]) .mom.bad { color: #A8381F !important; }
+
+/* ═══ Lucide icons in place of emoji (2026-11-28) ═══ */
+.app-icon-svg { display: inline-block; flex: none; vertical-align: -0.14em; }
+.goal-v2-emoji, .overview-goal-emoji { color: #fff; }
+.goal-v2-emoji { font-size: 24px; }
+.overview-goal-emoji { font-size: 22px; }
+.goal-v2-emoji .app-icon-svg, .overview-goal-emoji .app-icon-svg { vertical-align: 0; }
+.round-icon { font-size: 22px; }
+.upcoming-icon { font-size: 20px; }
+.upcoming-icon.income { color: #237A4B; }
+.upcoming-icon.expense { color: #C2412D; }
+:root[data-theme="dark"] .upcoming-icon.income { color: #6FD39C; }
+:root[data-theme="dark"] .upcoming-icon.expense { color: #F08A75; }
+.compact-txn span { color: var(--muted); font-size: 16px; }
+.empty-state-icon {
+  width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 24px;
+  display: grid; place-items: center; font-size: 32px;
+  background: var(--green2); color: #237A4B;
+}
+:root[data-theme="dark"] .empty-state-icon { color: #6FD39C; }
+.backfill-icon, .no-data-popup-icon { color: #4652C9; }
+:root[data-theme="dark"] .backfill-icon, :root[data-theme="dark"] .no-data-popup-icon { color: #B9C0FF; }
+.backfill-icon { font-size: 44px; }
+.quickadd-chip .quickadd-icon { font-size: 19px; color: #237A4B; display: inline-grid; place-items: center; }
+:root[data-theme="dark"] .quickadd-chip .quickadd-icon { color: #6FD39C; }
+.ob-chip > span:first-child { display: inline-grid; place-items: center; font-size: 15px; }
+.ob-tile { color: var(--text); }
+.ob-flag .app-icon-svg { color: var(--muted); }
+.envelope-name { display: inline-flex; align-items: center; gap: 7px; }
+.envelope-icon { display: inline-grid; place-items: center; font-size: 15px; color: var(--muted); }
+.goal-v2-status { display: inline-flex; align-items: center; gap: 4px; }
+.goal-v2-status .app-icon-svg { vertical-align: 0; }
+.month-status-pip { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.month-status-dot { display: inline-grid; place-items: center; }
+.month-note-label { display: inline-flex; align-items: center; gap: 6px; }
+.note-save-status, .share-networth-btn { display: inline-flex; align-items: center; gap: 4px; }
+.envelope-surplus-toggle { display: inline-flex; align-items: center; gap: 4px; }
+.compact-txn b { display: inline-flex; align-items: center; gap: 2px; }
+.upgrade-check { display: inline-grid; place-items: center; }
+.menu-icon { display: inline-grid; place-items: center; }
+.tl-drawer-icon { display: inline-grid; place-items: center; font-size: 24px; }
+.timeline-node > span, .insight-icon, .insights-strip-head > span { font-size: 18px; }
+.timeline-brief-rail i { display: inline-grid; place-items: center; }
+.carousel-nav-btn, .wealth-timeline-brief-card > button { display: grid; place-items: center; }
+.goal-reorder-btns button, .goal-v2-reorder button { display: inline-grid; place-items: center; }
+
+/* Icon picker */
+.icon-picker .emoji-grid-toggle { flex: none; min-height: 38px; padding: 0 16px; }
+.icon-picker .emoji-input-row { display: flex; align-items: center; gap: 10px; }
+.icon-picker-current {
+  width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none;
+  font-size: 21px; background: var(--green2); color: #237A4B;
+}
+:root[data-theme="dark"] .icon-picker-current { color: #6FD39C; }
+.icon-picker-name { flex: 1; min-width: 0; font-weight: 800; font-size: 15px; color: var(--text); }
+.icon-grid { grid-template-columns: repeat(6, 1fr) !important; gap: 6px !important; margin-top: 10px; }
+.icon-grid button {
+  aspect-ratio: 1; display: grid; place-items: center; font-size: 20px !important;
+  color: var(--text); border-radius: 12px !important;
+}
+.icon-grid button.selected { background: var(--green2); color: #237A4B; box-shadow: inset 0 0 0 1.5px #2F8F5B; }
+:root[data-theme="dark"] .icon-grid button.selected { color: #6FD39C; }
+.timeline-node > span .app-icon-svg { width: 17px; height: 17px; }
+.insight-icon .app-icon-svg { width: 20px; height: 20px; }
