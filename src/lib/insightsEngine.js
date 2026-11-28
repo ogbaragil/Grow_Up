@@ -26,10 +26,6 @@ const monthName = (key) => {
   const [y, m] = key.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("en-AU", { month: "long" });
 };
-const shortMonth = (key) => {
-  const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-AU", { month: "short" });
-};
 const monthYearOf = (date) => date.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
 const roundUpTo = (n, step) => Math.max(step, Math.ceil(n / step) * step);
 const pctOf = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
@@ -231,20 +227,18 @@ function changeSentence(delta, drivers) {
 }
 
 // ── Savings rate, 3-month rolling ───────────────────────────────────────────
-export function savingsRate(state, months = 3) {
-  const cur = state.selectedMonth || currentMonthKey();
-  const keys = Array.from({ length: months }, (_, i) => addMonths(cur, -(months - 1 - i)));
-  const flows = keys.map(k => cashflowForMonth(state.transactions || [], k));
-  const income = flows.reduce((s, f) => s + f.income, 0);
-  const kept = flows.reduce((s, f) => s + f.kept, 0);
+// Savings rate for a typical month: the same monthly-normalised income and
+// spending the Cash Flow page and the money date use (yearly items count a
+// twelfth, quarterly a third), so a lumpy month doesn't swing it.
+export function savingsRate(totals) {
+  const income = Number(totals?.income || 0);
+  const kept = income - Number(totals?.expenses || 0);
   return {
     available: income > 0,
     rate: income > 0 ? Math.round((kept / income) * 100) : null,
     income,
     kept,
-    from: keys[0],
-    to: keys.at(-1),
-    label: `${shortMonth(keys[0])}–${shortMonth(keys.at(-1))}`,
+    label: "typical month",
   };
 }
 
@@ -326,7 +320,8 @@ export function debtPicture(state, accounts) {
 // that date. `flow` is a typical month ({ income, spending }), the same
 // monthly-normalised figures the Cash Flow page shows (yearly items count a
 // twelfth, quarterly a third), so a lumpy month doesn't move the date.
-const LONG_MONTHS = 120; // beyond 10 years, a date is not meaningful
+const LONG_MONTHS = 120; // beyond 10 years, show "10+ years" instead of a date
+export const FLAG_MONTHS = 12; // only a runway of 12 months or less is flagged
 export function moneyDate(accounts, flow, today = new Date()) {
   const cashAccounts = accounts.filter(isCash);
   const cash = cashAccounts.reduce((s, a) => s + Math.max(0, Number(a.balance || 0)), 0);
@@ -404,7 +399,7 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
   const change = netWorthChange(state, period);
   const lastMonth = period === 1 ? change : netWorthChange(state, 1);
   const flow = cashflowForMonth(state.transactions || [], cur);
-  const rate = savingsRate(state, 3);
+  const rate = savingsRate(totals);
   const goals = goalPace(state, totals);
   const debt = debtPicture(state, accounts);
   // Typical month, as on the Cash Flow page (not this calendar month).
@@ -422,8 +417,9 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
 
   // What to do next: ranked, three at most.
   const next = [];
-  if (runway.available && runway.mode === "shortfall") {
-    next.push({ key: "money-date", severity: runway.far ? 2 : 5, tone: "risk", icon: "⚠", title: runway.cash > 0 && !runway.far ? `Your cash runs out around ${monthYearOf(runway.date)}` : `You're ${money(runway.burn)} a month short in a typical month`, body: runway.topUpLine, action: { label: "Open Cash Flow", to: "cash" } });
+  // Gilbert's rule: more than 12 months of runway is not flagged.
+  if (runway.available && runway.mode === "shortfall" && runway.months <= FLAG_MONTHS) {
+    next.push({ key: "money-date", severity: 5, tone: "risk", icon: "⚠", title: runway.cash > 0 ? `Your cash runs out around ${monthYearOf(runway.date)}` : `You're ${money(runway.burn)} a month short in a typical month`, body: runway.topUpLine, action: { label: "Open Cash Flow", to: "cash" } });
   }
   if (goals.behind.length) {
     const worst = goals.behind[0];
@@ -448,8 +444,10 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
     const f = falling[0];
     next.push({ key: "falling", severity: 2, tone: "risk", icon: "↘", title: `${f.account.name} has fallen 3 months in a row`, body: `Down ${money(f.drop)} since ${monthName(addMonths(cur, -3))}.`, action: { label: "See history", to: "history:assets" } });
   }
-  if (rate.available && rate.rate < 10) {
-    next.push({ key: "savings", severity: rate.rate < 0 ? 4 : 2, tone: "risk", icon: "💰", title: rate.rate < 0 ? `You spent more than you earned, ${rate.label}` : `You kept ${rate.rate}% of your income, ${rate.label}`, body: `${money(Math.abs(rate.kept))} ${rate.kept < 0 ? "more out than in" : "kept"} over three months, from your Cash Flow items.`, action: { label: "Open Cash Flow", to: "cash" } });
+  // A typical-month shortfall is already the money-date item above, so only
+  // a low (but positive) savings rate gets its own item.
+  if (rate.available && rate.rate < 10 && !(rate.kept < 0 && runway.available && runway.mode === "shortfall")) {
+    next.push({ key: "savings", severity: rate.rate < 0 ? 4 : 2, tone: "risk", icon: "💰", title: rate.rate < 0 ? "You spend more than you earn in a typical month" : `You keep ${rate.rate}% of your income in a typical month`, body: `${money(Math.abs(rate.kept))} a month ${rate.kept < 0 ? "more out than in" : "left over"}, from your Cash Flow items.`, action: { label: "Open Cash Flow", to: "cash" } });
   }
   if (debt.home?.lvr != null && debt.home.lvr > 80) {
     next.push({ key: "home-loan", severity: 1, tone: "gold", icon: "🏠", title: `Your home loan is ${debt.home.lvr}% of your home's value`, body: "Lenders treat over 80% as high. Each repayment brings it down.", action: { label: "Open Accounts", to: "assets" } });
@@ -462,7 +460,7 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
   const ahead = goals.rows.filter(r => r.pace === "ahead");
   if (ahead.length) wins.push({ key: "goal-ahead", icon: "🚀", title: ahead.length === 1 ? `${ahead[0].goal.name} is ahead of pace` : `${ahead.length} goals are ahead of pace`, body: ahead[0].forecast.label && ahead[0].forecast.kind === "active" ? `${ahead[0].goal.name} is on course for ${ahead[0].forecast.label}.` : `${ahead[0].pct}% of the way there.`, action: { label: "Open Goals", to: "goals" } });
   if (debt.other.change && debt.other.change.amount < -50) wins.push({ key: "debt-down", icon: "✓", title: `Other debt down ${money(-debt.other.change.amount)}`, body: `Since ${monthName(debt.other.change.since)}, not counting your home loan.`, action: { label: "Open Accounts", to: "assets" } });
-  if (rate.available && rate.rate >= 20) wins.push({ key: "savings-good", icon: "💰", title: `You kept ${rate.rate}% of your income`, body: `${rate.label}, from your Cash Flow items.`, action: { label: "Open Cash Flow", to: "cash" } });
+  if (rate.available && rate.rate >= 20) wins.push({ key: "savings-good", icon: "💰", title: `You keep ${rate.rate}% of your income`, body: "In a typical month, from your Cash Flow items.", action: { label: "Open Cash Flow", to: "cash" } });
   if (runway.available && runway.mode === "runway" && runway.months >= 6) wins.push({ key: "runway-good", icon: "🛡", title: `${Math.floor(runway.months)} months of cash in reserve`, body: "Enough to cover your spending if your income stopped.", action: { label: "Open Accounts", to: "assets" } });
   const streak = netStreak(state);
   if (streak >= 3) wins.push({ key: "streak", icon: "↗", title: `Net worth up ${streak} months in a row`, body: "Every saved month since " + monthName(addMonths(cur, -streak)) + " has been higher than the one before.", action: { label: "See history", to: "history:net" } });
