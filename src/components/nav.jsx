@@ -4,6 +4,7 @@ import { Home, CreditCard, Repeat2, Target, TrendingUp, X, UploadCloud, Download
 import { timeAgo } from "../lib/dates";
 import { Goals } from "../features/goals";
 import { Settings } from "../features/settings";
+import { Avatar, avatarSeed } from "./Avatar";
 
 export function BottomNav({ tab, setTab }) {
   const items = [
@@ -67,7 +68,7 @@ export function MenuSheet({ state, setMenuOpen, setTab, update, saveSnapshot, re
         </div>
 
         <button type="button" className="more-account" onClick={openSettings}>
-          <span className="more-avatar" aria-hidden="true">{(displayName || session?.user?.email || "?")[0].toUpperCase()}</span>
+          <Avatar className="more-avatar" size={48} id={isDemo ? null : state?.profile?.avatar} seed={avatarSeed(session, isDemo)} />
           <span className="more-id">
             <strong>{displayName || "Your account"}</strong>
             <small>{session?.user?.email || (isDemo ? "Demo mode" : "Not signed in")}</small>
