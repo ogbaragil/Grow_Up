@@ -22,9 +22,6 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
     timeline: "Wealth Timeline is a Pro feature.",
     insights: "Grow UP Insights is a Pro feature.",
     compound: "Compound Wealth calculator is a Pro feature.",
-    fire: "FIRE goal type is a Pro feature.",
-    export: "CSV export is a Pro feature.",
-    reminders: "Email reminders are a Pro feature.",
   };
 
   const handleUpgrade = async (skipTrial = false) => {
@@ -50,7 +47,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
         onClose?.();
       } catch (err) {
         if (err?.message !== "cancelled") {
-          notify(`Purchase failed: ${err?.message || String(err)}`, "error");
+          notify("We couldn't complete the purchase. You haven't been charged. Please try again.", "error");
         }
       } finally {
         setLoading(false);
@@ -80,28 +77,24 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
         body: JSON.stringify({ priceId, plan, skipTrial }),
       });
 
-      const responseText = await res.text();
-      console.log("Edge function status:", res.status);
-      console.log("Edge function response:", responseText);
-
-      if (!res.ok) {
-        let detail = responseText;
-        try { detail = JSON.parse(responseText)?.detail || JSON.parse(responseText)?.error || responseText; } catch {}
-        notify(`Checkout failed (${res.status}): ${detail}`, "error");
+      if (res.status === 401 || res.status === 403) {
+        notify("Your session has expired. Please sign out and sign in again, then try once more.", "error");
         setLoading(false);
         return;
       }
 
-      const data = JSON.parse(responseText);
-      if (data?.url) {
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+
+      if (res.ok && data?.url) {
         window.location.href = data.url;
-      } else {
-        notify(`No URL returned: ${JSON.stringify(data)}`, "error");
-        setLoading(false);
+        return;
       }
-    } catch (err) {
-      console.error("Checkout exception:", err);
-      notify(`Exception: ${err?.message || String(err)}`, "error");
+
+      notify("We couldn't open checkout just now. You haven't been charged. Please try again in a minute.", "error");
+      setLoading(false);
+    } catch {
+      notify("We couldn't reach checkout. Check your connection and try again.", "error");
       setLoading(false);
     }
   };

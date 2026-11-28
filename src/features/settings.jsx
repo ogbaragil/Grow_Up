@@ -255,7 +255,7 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
           <select
             className="st-select"
             aria-label="Display currency"
-            value={state.currency || "USD"}
+            value={state.currency || "AUD"}
             onChange={e => {
               const currency = e.target.value;
               localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, currency }));

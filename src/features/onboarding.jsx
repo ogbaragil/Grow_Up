@@ -80,7 +80,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
     retirementAge: state.profile?.retirementAge || 65,
     income: state.profile?.income || "",
     payday: "",
-    currency: state.currency || "USD",
+    currency: state.currency || "AUD",
     expenses: state.profile?.expenses?.length ? state.profile.expenses : [],
     primaryGoal: state.profile?.primaryGoal || null,
     cashBalance: "",
@@ -133,7 +133,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
   }, [profile]);
 
   const finish = () => {
-    const cur = profile.currency || "USD";
+    const cur = profile.currency || "AUD";
 
     // ── Starter accounts from balances ──
     const starterAccounts = [];

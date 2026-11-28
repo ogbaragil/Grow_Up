@@ -472,14 +472,19 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
     startYear: new Date().getFullYear(),
     age: getCurrentAge(state.profile) || 35,
   };
-  const [inputs, setInputs] = useState({
+  const initialInputs = {
     start: saved?.start ?? defaults.start,
     monthly: saved?.monthly ?? defaults.monthly,
     years: saved?.years ?? defaults.years,
     rate: saved?.rate ?? defaults.rate,
     startYear: saved?.startYear ?? defaults.startYear,
     age: saved?.age ?? defaults.age,
-  });
+  };
+  const [inputs, setInputs] = useState(initialInputs);
+  // The user's own (saved) inputs. Scenario chips preview changes on top of
+  // these without saving them; "Base case" returns to them.
+  const [baseInputs, setBaseInputs] = useState(initialInputs);
+  const [activeScenario, setActiveScenario] = useState("Base case");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showTable, setShowTable] = useState(false);
   const [showMore, setShowMore] = useState(false);
@@ -488,12 +493,26 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
     const next = { ...inputs, ...patch };
     Object.keys(patch).forEach((k) => { next[k] = Number(next[k] || 0); });
     setInputs(next);
+    setBaseInputs(next);
+    setActiveScenario("Base case");
     setState((s) => ({ ...s, profile: { ...(s.profile || {}), compoundInputs: next } }));
   };
   const change = (key, value) => apply({ [key]: value });
 
+  const applyScenario = (sc) => {
+    if (!sc.patch) setInputs(baseInputs);
+    else {
+      const next = { ...baseInputs, ...sc.patch };
+      Object.keys(sc.patch).forEach((k) => { next[k] = Number(next[k] || 0); });
+      setInputs(next);
+    }
+    setActiveScenario(sc.label);
+  };
+
   const reset = () => {
     setInputs(defaults);
+    setBaseInputs(defaults);
+    setActiveScenario("Base case");
     setState((s) => ({ ...s, profile: { ...(s.profile || {}), compoundInputs: null } }));
   };
 
@@ -516,20 +535,20 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
 
   // What-if scenarios (previews computed without mutating live inputs).
   const scenarios = useMemo(() => {
-    const mk = (label, patch, sub) => ({ label, sub, patch, fv: projectWealth({ ...inputs, ...patch }).futureValue });
+    const mk = (label, patch) => ({ label, patch, fv: projectWealth({ ...baseInputs, ...(patch || {}) }).futureValue, active: activeScenario === label });
     const base = [
-      { label: "Base case", patch: null, fv: futureValue, active: true },
-      mk("+$500 / month", { monthly: Number(inputs.monthly || 0) + 500 }),
+      mk("Base case", null),
+      mk("+$500 / month", { monthly: Number(baseInputs.monthly || 0) + 500 }),
       mk("10% return", { rate: 10 }),
-      mk("Retire at 60", { years: Math.max(1, 60 - Number(inputs.age || 0)) }),
+      mk("Retire at 60", { years: Math.max(1, 60 - Number(baseInputs.age || 0)) }),
     ];
     const more = [
       mk("12% return", { rate: 12 }),
-      mk("+$1,000 / month", { monthly: Number(inputs.monthly || 0) + 1000 }),
-      mk("Retire at 55", { years: Math.max(1, 55 - Number(inputs.age || 0)) }),
+      mk("+$1,000 / month", { monthly: Number(baseInputs.monthly || 0) + 1000 }),
+      mk("Retire at 55", { years: Math.max(1, 55 - Number(baseInputs.age || 0)) }),
     ];
     return showMore ? [...base, ...more] : base;
-  }, [inputs, futureValue, showMore]);
+  }, [baseInputs, activeScenario, showMore]);
 
   // Hero sparkline path
   const spark = useMemo(() => {
@@ -667,7 +686,7 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
             <Area type="monotone" dataKey="value" stroke="#6366f1" strokeWidth={2.5} fill="url(#cwChartFill)" dot={false} activeDot={{ r: 4 }} />
           </AreaChart>
         </ResponsiveContainer>
-        <p className="cw-chart-note">Values in today's {state.currency || "USD"} (not adjusted for inflation)</p>
+        <p className="cw-chart-note">Values in today's {state.currency || "AUD"} (not adjusted for inflation)</p>
       </Card>
 
       {/* Milestones */}
@@ -721,7 +740,8 @@ export function CompoundWealthPage({ setCompoundOpen, setMenuOpen, state, setSta
           <button
             key={sc.label}
             className={`cw-scenario-chip ${sc.active ? "active" : ""}`}
-            onClick={() => { if (sc.patch) apply(sc.patch); }}
+            aria-pressed={!!sc.active}
+            onClick={() => applyScenario(sc)}
           >
             <span className="cw-scenario-label">{sc.label}</span>
             <span className="cw-scenario-fv">{compactMoney(sc.fv)}</span>

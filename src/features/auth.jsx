@@ -36,6 +36,31 @@ export function AuthLogo() {
   return <img className="auth-logo-img" src="/icons/growup-logo.png" alt="Grow UP" />;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const isValidEmail = (value) => EMAIL_RE.test(String(value || "").trim());
+
+// Turn Supabase auth errors into plain, friendly copy.
+export function friendlyAuthError(error, fallback = "Something went wrong. Please try again.") {
+  const raw = String(error?.message || error || "").toLowerCase();
+  const code = String(error?.code || "").toLowerCase();
+  if (!raw && !code) return fallback;
+  if (code === "over_email_send_rate_limit" || raw.includes("rate limit") || raw.includes("too many requests") || raw.includes("for security purposes"))
+    return "Too many attempts in a short time. Please wait a few minutes, then try again.";
+  if (code === "invalid_credentials" || raw.includes("invalid login credentials"))
+    return "That email and password don't match. Check them and try again, or reset your password.";
+  if (code === "email_not_confirmed" || raw.includes("email not confirmed"))
+    return "Please confirm your email first. Open the link we sent you, then sign in.";
+  if (code === "user_already_exists" || raw.includes("already registered") || raw.includes("already exists"))
+    return "There's already an account with this email. Sign in instead, or reset your password.";
+  if (code === "weak_password" || raw.includes("password should be") || raw.includes("weak password"))
+    return "Please choose a stronger password with at least 6 characters.";
+  if (code === "email_address_invalid" || raw.includes("invalid email") || raw.includes("unable to validate email"))
+    return "That email address doesn't look right. Please check it.";
+  if (raw.includes("failed to fetch") || raw.includes("network"))
+    return "We can't reach Grow UP right now. Check your connection and try again.";
+  return fallback;
+}
+
 export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
@@ -47,7 +72,10 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [appleBusy, setAppleBusy] = useState(false);
   const [message, setMessage] = useState(null); // { text, type: "error" | "success" | "info" }
+  const [emailTouched, setEmailTouched] = useState(false);
 
+  const emailInvalid = email.trim() !== "" && !isValidEmail(email);
+  const showEmailError = emailInvalid && emailTouched;
   const canSubmit = email.trim() && password.length >= 6;
   const say = (text, type = "info") => setMessage(text ? { text, type } : null);
 
@@ -57,6 +85,12 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
 
     if (!supabase) {
       say("We're having trouble connecting right now. Please try again shortly.", "error");
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setEmailTouched(true);
+      say("Please enter a valid email address, like you@example.com.", "error");
       return;
     }
 
@@ -73,7 +107,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { first_name: firstName.trim() || email.trim().split("@")[0] } }
+          options: { data: firstName.trim() ? { first_name: firstName.trim() } : {} }
         });
 
         if (error) throw error;
@@ -94,7 +128,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
         if (error) throw error;
       }
     } catch (error) {
-      say(error.message || "Authentication failed. Please try again.", "error");
+      say(friendlyAuthError(error, mode === "signUp" ? "We couldn't create your account. Please try again." : "We couldn't sign you in. Please try again."), "error");
     } finally {
       setBusy(false);
     }
@@ -119,7 +153,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
 
     if (error) {
       setGoogleBusy(false);
-      say(error.message || "Google sign-in failed.", "error");
+      say(friendlyAuthError(error, "Google sign-in didn't work. Please try again."), "error");
     }
     // On success the browser redirects to Google, so the busy state can stay on.
   };
@@ -143,7 +177,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
 
     if (error) {
       setAppleBusy(false);
-      say(error.message || "Apple sign-in failed.", "error");
+      say(friendlyAuthError(error, "Apple sign-in didn't work. Please try again."), "error");
     }
     // On success the browser redirects to Apple, so the busy state can stay on.
   };
@@ -159,11 +193,17 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
       return;
     }
 
+    if (!isValidEmail(email)) {
+      setEmailTouched(true);
+      say("Please enter a valid email address, like you@example.com.", "error");
+      return;
+    }
+
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: window.location.origin
     });
 
-    if (error) say(error.message, "error");
+    if (error) say(friendlyAuthError(error, "We couldn't send the reset email. Please try again."), "error");
     else say(`Password reset email sent to ${email.trim()}. Open the link on this device to choose a new password.`, "success");
   };
 
@@ -218,8 +258,11 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
               Email address
               <div className="auth-field">
                 <Mail className="auth-field-icon" size={18} />
-                <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+                <input type="email" value={email} onChange={e=>setEmail(e.target.value)} onBlur={() => setEmailTouched(true)}
+                  placeholder="you@example.com" autoComplete="email" inputMode="email"
+                  aria-invalid={showEmailError || undefined} aria-describedby={showEmailError ? "auth-email-error" : undefined} />
               </div>
+              {showEmailError && <span id="auth-email-error" className="auth-field-error" role="alert" style={{ display: "block", marginTop: 6, fontSize: 13, fontWeight: 700, color: "#B4361F" }}>That doesn't look like an email address. Check for typos, like a missing @ or .com.</span>}
             </label>
 
             <label>
@@ -311,7 +354,7 @@ export function ResetPasswordScreen({ onDone, notify = () => {} }) {
     setBusy(false);
 
     if (error) {
-      setMessage({ text: error.message || "Could not update password. Please try again.", type: "error" });
+      setMessage({ text: friendlyAuthError(error, "Could not update password. Please try again."), type: "error" });
       return;
     }
 
