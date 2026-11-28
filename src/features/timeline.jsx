@@ -120,7 +120,6 @@ function TimelineChart({ model, showRange, onPick }) {
           {geo.grid.map((g) => (
             <g key={g.v} className="wt-grid">
               <line x1={padL} x2={W - padR} y1={g.y} y2={g.y} />
-              <text x={W - padR} y={g.y - 4} textAnchor="end">{shortMoney(g.v)}</text>
             </g>
           ))}
           <clipPath id="wtClip"><rect x="0" y={padT - 8} width={W} height={H - padB - padT + 8} /></clipPath>
@@ -148,6 +147,12 @@ function TimelineChart({ model, showRange, onPick }) {
               </g>
             );
           })}
+          {/* Scale labels go after the line and markers so the projection,
+              which always ends top-right, can't cut through them. Each sits
+              just above its grid line but never above the top of the chart. */}
+          {geo.grid.map((g) => (
+            <text key={g.v} className="wt-grid-label" x={W - padR} y={Math.max(g.y - 4, 13)} textAnchor="end">{shortMoney(g.v)}</text>
+          ))}
           {next && (() => {
             const cx = geo.x(next.months), cy = geo.y(paths.base[next.months]);
             const anchor = cx > W * 0.7 ? "end" : cx < W * 0.2 ? "start" : "middle";
