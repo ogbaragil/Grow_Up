@@ -344,12 +344,16 @@ export function moneyDate(accounts, flow, today = new Date()) {
     const newBurn = burn - topUp;
     const later = newBurn > 0 ? Math.round(cash / newBurn - months) : null;
     return {
-      available: true, mode: "shortfall", cash, burn, months, far, date: far ? null : at(months),
+      // More than 12 months of cash: a gentle nudge in this block only. It's
+      // never raised as an attention item (see FLAG_MONTHS).
+      available: true, mode: "shortfall", cash, burn, months, far, gentle: cash > 0 && months > FLAG_MONTHS, date: far ? null : at(months),
       sentence: cash <= 0
         ? `In a typical month you spend ${plainMoney(burn)} more than you earn, and no cash is recorded to cover it.`
         : far
-          ? `In a typical month you spend ${plainMoney(burn)} more than you earn. At that rate your cash lasts more than 10 years.`
-          : `In a typical month you spend ${plainMoney(burn)} more than you earn, so your cash runs out around ${monthYearOf(at(months))}.`,
+          ? `In a typical month you spend a little more than you earn (${plainMoney(burn)}). Your cash covers that comfortably for now.`
+          : months > FLAG_MONTHS
+            ? `In a typical month you spend ${plainMoney(burn)} more than you earn. Your cash covers that for now, until about ${monthYearOf(at(months))}.`
+            : `In a typical month you spend ${plainMoney(burn)} more than you earn, so your cash runs out around ${monthYearOf(at(months))}.`,
       topUp, moveBy: later,
       topUpLine: newBurn <= 0
         ? `Top up ${money(topUp)} a month to close the gap, and your cash stops running down.`
