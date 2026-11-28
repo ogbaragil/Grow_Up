@@ -389,3 +389,17 @@ export function goalColorForType(type) {
   }[type || "accountGrowth"] || "green";
 }
 
+
+// Goal cards share the graphite card style; a goal's colour is an accent
+// (ring, bar and icon) from a muted set that reads on graphite in both themes.
+const GOAL_ACCENTS = {
+  green: "#6FD39C",
+  blue: "#9DA8FF",
+  purple: "#C3A6F2",
+  gold: "#E6C277",
+  red: "#F4A08C",
+};
+export function goalAccent(goal) {
+  const key = goal?.color || goalColorForType(goal?.goalType);
+  return GOAL_ACCENTS[key] || GOAL_ACCENTS.green;
+}

@@ -18,6 +18,7 @@ export function buildGrowUpInsights(state, totals) {
   const netChange = latestTotals.net - latestTotals.prevNet;
   if (latestTotals.prevNet) {
     insights.push({
+      key: "net",
       icon: netChange >= 0 ? "↗" : "↘",
       label: "Net Worth",
       title: `${netChange >= 0 ? "Up" : "Down"} ${money(Math.abs(netChange))}`,
@@ -29,6 +30,7 @@ export function buildGrowUpInsights(state, totals) {
   if (topAsset && latestTotals.assets) {
     const pct = Math.round((Number(topAsset.balance || 0) / Math.max(1, latestTotals.assets)) * 100);
     insights.push({
+      key: "concentration",
       icon: "◔",
       label: "Concentration",
       title: `${topAsset.name} is ${pct}%`,
@@ -41,6 +43,7 @@ export function buildGrowUpInsights(state, totals) {
     const totalDebt = debtAccounts.reduce((s,a)=>s+Number(a.balance||0),0);
     const debtRatio = latestTotals.assets ? Math.round((totalDebt / Math.max(1, latestTotals.assets)) * 100) : 0;
     insights.push({
+      key: "debt",
       icon: "!",
       label: "Debt Pressure",
       title: `${debtRatio}% debt ratio`,
@@ -62,6 +65,7 @@ export function buildGrowUpInsights(state, totals) {
     const best = goalScores[0];
     if (best) {
       insights.push({
+        key: "goal",
         icon: "◎",
         label: "Goal Pace",
         title: `${best.goal.name} leads`,
@@ -76,6 +80,7 @@ export function buildGrowUpInsights(state, totals) {
   if (cashIn || cashOut) {
     const surplus = cashIn - cashOut;
     insights.push({
+      key: "cashflow",
       icon: surplus >= 0 ? "+" : "−",
       label: "Cash Flow",
       title: `${surplus >= 0 ? "Surplus" : "Shortfall"} ${money(Math.abs(surplus))}`,
