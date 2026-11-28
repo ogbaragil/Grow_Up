@@ -64,7 +64,7 @@ export const GOAL_PRESETS = [
   { name:"Pay off credit card",     icon:"💳", goalType:"debtPayoff",    color:"red" },
   { name:"Buy a home",              icon:"🏠", goalType:"accountGrowth", color:"green" },
   { name:"Emergency fund",          icon:"🛡️", goalType:"savings",       color:"blue" },
-  { name:"Reach $100k",             icon:"💎", goalType:"netWorth",      color:"green" },
+  { name:"Reach $100K",             icon:"💎", goalType:"netWorth",      color:"green" },
   { name:"Pay off car loan",        icon:"🚗", goalType:"debtPayoff",    color:"red" },
   { name:"Investment portfolio",    icon:"📈", goalType:"accountGrowth", color:"purple" },
   { name:"Holiday fund",            icon:"✈️", goalType:"savings",       color:"blue" },
@@ -377,10 +377,10 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
         {editor.type === "goal" && <>
           <label>Goal Type
             <select value={form.goalType} onChange={e=>change("goalType", e.target.value)}>
-              <option value="netWorth">Net Worth Goal</option>
-              <option value="accountGrowth">Account Growth Goal</option>
-              <option value="debtPayoff">Debt Payoff Goal</option>
-              <option value="savings">Savings Goal</option>
+              <option value="netWorth">Net worth goal</option>
+              <option value="accountGrowth">Account growth goal</option>
+              <option value="debtPayoff">Debt payoff goal</option>
+              <option value="savings">Savings goal</option>
               <option value="fire">FIRE / Financial Independence</option>
             </select>
           </label>
@@ -416,12 +416,12 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
           )}
           {form.goalType === "debtPayoff" ? (
             <>
-              <label>Starting Debt<input type="number" value={form.start} onChange={e=>change("start", e.target.value)} placeholder="Original debt amount" /></label>
-              <label>Current Debt Override<input type="number" value={form.current} onChange={e=>change("current", e.target.value)} placeholder="Only used if no account linked" /></label>
+              <label>Starting debt<input type="number" value={form.start} onChange={e=>change("start", e.target.value)} placeholder="Original debt amount" /></label>
+              <label>Current debt override<input type="number" value={form.current} onChange={e=>change("current", e.target.value)} placeholder="Only used if no account linked" /></label>
             </>
           ) : form.goalType === "fire" || form.goalType === "netWorth" ? null : (
             <>
-              <label>Current Override<input type="number" value={form.current} onChange={e=>change("current", e.target.value)} placeholder="Only used if no account linked" /></label>
+              <label>Current override<input type="number" value={form.current} onChange={e=>change("current", e.target.value)} placeholder="Only used if no account linked" /></label>
               <label>Target<input type="number" value={form.target} onChange={e=>change("target", e.target.value)} /></label>
             </>
           )}
