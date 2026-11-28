@@ -7,6 +7,7 @@
 --   2. Existing users who never had reminders on are switched on.
 --      Anyone who had them on and later turned them off (last_sent_date is set
 --      while enabled = false) is left off, so a deliberate opt-out is respected.
+--   2b. Adds the daily goals update setting (on for everyone by default).
 --   3. (Optional, section 3) schedules the daily send-reminders run, if you
 --      don't already have a cron job for it.
 --
@@ -43,6 +44,10 @@ create trigger on_auth_user_created_growup_email_preferences
 after insert on auth.users
 for each row
 execute function public.handle_new_growup_user_email_preferences();
+
+-- 1b) Daily goals update (on by default, its own switch in Settings) ------
+alter table public.growup_email_preferences
+  add column if not exists daily_goal_email boolean not null default true;
 
 -- 2) Existing users ---------------------------------------------------------
 -- Preview first if you like:
