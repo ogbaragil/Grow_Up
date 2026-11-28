@@ -5,7 +5,10 @@ import { AppIcon, ICON_CHOICES, iconFor, iconLabel } from "./AppIcon";
 import { PRO_LIMITS } from "../config";
 import { goalColorForType, goalIconForType } from "../lib/goals";
 import { money } from "../lib/money";
-import { monthKey } from "../lib/dates";
+import { monthKey, monthLabel } from "../lib/dates";
+import { BalanceInput } from "./BalanceInput";
+import { useConfirm } from "../context/ToastContext";
+import { closeAccount, commitMonth, deleteAccountEverywhere, referenceMonth, setMonthBalance } from "../state/monthBalances";
 import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId, userInterestRate, validInterestRate } from "../state/normalize";
 
 const EDITOR_NOUN = { account: "account", transaction: "cash flow item", goal: "goal" };
@@ -118,8 +121,9 @@ export function EmojiPicker({ value, onChange }) {
   );
 }
 
-export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthSnapshot, totals, isPro, showUpgrade }) {
+export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthSnapshot, totals, isPro, showUpgrade, requestBackupSoon }) {
   useScrollLock(true);
+  const showConfirm = useConfirm();
   const item = editor.item || {};
   const isNew = !item.id;
   const [presetPicked, setPresetPicked] = useState(!isNew || !!editor.prefilled);
@@ -204,7 +208,14 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
         interestRateSet:form.kind === "debt" && validInterestRate(form.interestRate) ? true : undefined
       };
       const isNew = !item.id;
-      const accounts = item.id ? state.accounts.map(a => a.id === item.id ? { ...a, ...acct } : a) : [...state.accounts, acct];
+      // Editing: the sheet's balance belongs to the month on screen
+      // (editor.month), so name/icon/type change everywhere and the balance
+      // is written to that month only, below. Live balances never take a
+      // past month's figure.
+      const balanceMonth = editor.month || monthKey();
+      const accounts = item.id
+        ? state.accounts.map(a => a.id === item.id ? { ...a, ...acct, balance:a.balance, previous:a.previous } : a)
+        : [...state.accounts, acct];
 
       // For new accounts, inject into PAST snapshots with balance 0 so users
       // can navigate back and fill in historical balances. The current (and
@@ -228,9 +239,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
           // their saved history.
           const isPast = key.localeCompare(nowKey) < 0;
           updatedAccounts = snapAccounts.map(a =>
-            a.id === acct.id
-              ? { ...a, ...acct, ...(isPast ? { balance: a.balance, previous: a.previous } : {}) }
-              : a
+            a.id === acct.id ? { ...a, ...acct, balance: a.balance, previous: a.previous } : a
           );
         } else {
           return; // nothing to change for this snapshot
@@ -249,7 +258,25 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
       });
 
       nextStateForAutoSave = { ...state, accounts, monthSnapshots };
-      setState(nextStateForAutoSave);
+
+      if (!isNew) {
+        const balanceChanged = Number(form.balance || 0) !== Number(item.balance || 0);
+        let next = nextStateForAutoSave;
+        if (balanceChanged) next = commitMonth(setMonthBalance(next, balanceMonth, acct.id, Number(form.balance || 0)), balanceMonth);
+        setState(next);
+        requestBackupSoon?.();
+        nextStateForAutoSave = null; // saved directly; no snapshot re-save or toast needed
+      } else {
+        // First account added in a new month that already has history: start
+        // this month's "Time to update" progress with the new account counted.
+        // (It is injected into earlier months at $0, so it must not ask to be updated.)
+        if (state.selectedMonth === nowKey && !monthSnapshots[nowKey] && referenceMonth(state, nowKey)) {
+          nextStateForAutoSave = { ...nextStateForAutoSave, monthSnapshots: { ...monthSnapshots, [nowKey]: { reviewedIds: [acct.id] } } };
+        } else if (Array.isArray(monthSnapshots[nowKey]?.reviewedIds)) {
+          monthSnapshots[nowKey] = { ...monthSnapshots[nowKey], reviewedIds: [...monthSnapshots[nowKey].reviewedIds, acct.id] };
+        }
+        setState(nextStateForAutoSave);
+      }
     }
 
     if (editor.type === "transaction") {
@@ -348,12 +375,17 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
           </button>
         )}
         <label>Name<input value={form.name} onChange={e=>change("name", e.target.value)} /></label>
+        {editor.type === "account" && (
+          <label>{isNew || !editor.month || editor.month === monthKey() ? "Balance" : `Balance in ${monthLabel(editor.month)}`}
+            <BalanceInput className="" value={form.balance} onChange={v => change("balance", v)} label={isNew ? "Balance" : `${form.name || "Account"} balance`} />
+          </label>
+        )}
         <label>Icon<EmojiPicker value={form.icon} onChange={v => change("icon", v)} /></label>
 
         {editor.type === "account" && <>
-          <label>Kind<select value={form.kind} onChange={e=>change("kind", e.target.value)}><option value="asset">Asset</option><option value="debt">Debt</option></select></label>
-          <label>Subtype<select value={form.subtype} onChange={e=>change("subtype", e.target.value)}>{ACCOUNT_SUBTYPE_OPTIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><small className="field-caption">Helps with goal matching and insights.</small></label>
-          <label>Current balance<input type="number" value={form.balance} onChange={e=>change("balance", e.target.value)} /></label>
+          {/* Adding: Asset or Debt was already chosen on the first screen. */}
+          {!isNew && <label>Asset or debt<select value={form.kind} onChange={e=>change("kind", e.target.value)}><option value="asset">Asset</option><option value="debt">Debt</option></select></label>}
+          <label>Type<select value={form.subtype} onChange={e=>change("subtype", e.target.value)}>{ACCOUNT_SUBTYPE_OPTIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><small className="field-caption">Helps with goal matching and insights.</small></label>
           {form.kind === "debt" && (
             <label>Interest rate (% a year, optional)
               <input type="number" inputMode="decimal" min="0" max="100" step="0.01" placeholder="e.g. 11.5" value={form.interestRate} onChange={e=>change("interestRate", e.target.value)} aria-invalid={form.interestRate !== "" && !validInterestRate(form.interestRate)} />
@@ -443,6 +475,30 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
         </>}
 
         <button className="primary full" onClick={save}>Save</button>
+        {item.id && editor.type === "account" && (
+          <div className="acct-sheet-actions">
+            <button type="button" className="acct-close" onClick={async () => {
+              const from = monthLabel(monthKey());
+              if (!(await showConfirm(
+                `${item.name} drops to ${money(0)} from ${from} and leaves your list. Every earlier month keeps it, so your history stays the same.`,
+                { title:`Close ${item.name}?`, confirmLabel:"Close account" }
+              ))) return;
+              setState(s => closeAccount(s, item.id));
+              requestBackupSoon?.();
+              setEditor(null);
+            }}>Close account</button>
+            <small>For an account you've paid off, sold or moved. History is kept.</small>
+            <button type="button" className="acct-delete" onClick={async () => {
+              if (!(await showConfirm(
+                `This also removes ${item.name} from every past month, so your history and net worth trend will change. If you've paid it off or moved banks, close it instead.`,
+                { title:`Delete ${item.name}?`, confirmLabel:"Delete", danger:true }
+              ))) return;
+              setState(s => deleteAccountEverywhere(s, item.id));
+              requestBackupSoon?.();
+              setEditor(null);
+            }}><Trash2 size={15} aria-hidden="true" /> Delete account (added by mistake)</button>
+          </div>
+        )}
         {item.id && editor.type === "transaction" && (
           <button
             className="danger-full"
