@@ -391,12 +391,22 @@ export function weightedThreeMonthMomentum(state, currentNet) {
 
 
 export function upcomingTransactionsForDashboard(state, limit = 4) {
+  // Show each item once, at its next date, so a weekly item (e.g. Gym)
+  // can't fill every slot. upcomingTransactions returns occurrences sorted by
+  // date, so the first one kept per item is its next occurrence.
+  const seen = new Set();
   return upcomingTransactions(state.transactions || [], 365)
     .map(txn => ({
       ...txn,
       dateObj: new Date(txn.occurrenceDate || txn.date)
     }))
     .filter(txn => txn.dateObj && !Number.isNaN(txn.dateObj.getTime()))
+    .filter(txn => {
+      const key = txn.id ?? `${txn.name}|${txn.type}|${txn.amount}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, limit);
 }
 

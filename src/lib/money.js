@@ -25,8 +25,8 @@ export const isSupportedCurrency = (currency) => CURRENCY_OPTIONS.some(([code]) 
 // we substitute the currency part so users see ₦55, GH₵55, د.إ55 instead.
 export const CURRENCY_SYMBOLS = Object.fromEntries(CURRENCY_OPTIONS.map(([code,, symbol]) => [code, symbol]));
 
-export const money = (n, currency = window.__GROWUP_ACTIVE_CURRENCY || "USD") => {
-  const code = isSupportedCurrency(currency) ? currency : "USD";
+export const money = (n, currency = window.__GROWUP_ACTIVE_CURRENCY || "AUD") => {
+  const code = isSupportedCurrency(currency) ? currency : "AUD";
   const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: code, maximumFractionDigits: 0 });
   const parts = formatter.formatToParts(Number(n || 0));
   return parts
@@ -45,8 +45,8 @@ export function useMoney(currency) {
   return useCallback((n) => money(n, currency), [currency]);
 }
 
-export function compactMoney(value, currency = window.__GROWUP_ACTIVE_CURRENCY || "USD") {
-  const code = isSupportedCurrency(currency) ? currency : "USD";
+export function compactMoney(value, currency = window.__GROWUP_ACTIVE_CURRENCY || "AUD") {
+  const code = isSupportedCurrency(currency) ? currency : "AUD";
   const sign = CURRENCY_SYMBOLS[code] || "$";
   const n = Number(value || 0);
   if (Math.abs(n) >= 1000000) return `${sign}${(n/1000000).toFixed(1)}M`;
@@ -56,7 +56,7 @@ export function compactMoney(value, currency = window.__GROWUP_ACTIVE_CURRENCY |
 }
 
 
-export function signedMoney(n, currency = window.__GROWUP_ACTIVE_CURRENCY || "USD") {
+export function signedMoney(n, currency = window.__GROWUP_ACTIVE_CURRENCY || "AUD") {
   const v = Number(n || 0);
   return `${v >= 0 ? "+" : "-"}${money(Math.abs(v), currency)}`;
 }
