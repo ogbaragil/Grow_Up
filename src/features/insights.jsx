@@ -367,14 +367,14 @@ function MoneyDateSection({ report, go }) {
     <section className="ins-card" aria-labelledby="ins-money">
       <header>
         <h3 id="ins-money">Your money date</h3>
-        {r.available && <span>{r.mode === "shortfall" ? "At your current plan" : "If your income stopped"}</span>}
+        {r.available && <span>{r.mode === "shortfall" ? "In a typical month" : "If your income stopped"}</span>}
       </header>
       {r.available ? (
         <>
-          <p className={`ins-date ${r.mode === "shortfall" || r.months < 1 ? "down" : ""}`}>{r.cash > 0 ? when : "Today"}</p>
+          <p className={`ins-date ${r.mode === "shortfall" || r.months < 1 ? "down" : ""}`}>{r.cash <= 0 ? "Today" : r.far ? "10+ years" : when}</p>
           <p className="ins-sentence">{r.sentence}</p>
           {r.cash > 0 && <p className="ins-topup">{r.topUpLine}</p>}
-          <p className="ins-fine">Counts cash in {r.cashNames.length ? r.cashNames.join(", ") : "savings accounts"} against this month's spending from Cash Flow.</p>
+          <p className="ins-fine">Counts cash in {r.cashNames.length ? r.cashNames.join(", ") : "savings accounts"} against a typical month from Cash Flow, with yearly and quarterly items spread across the year.</p>
         </>
       ) : (
         <p className="ins-empty">Add your bills and regular spending in Cash Flow to see your money date.</p>
