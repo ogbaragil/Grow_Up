@@ -188,7 +188,8 @@ export function goalValueForSnapshot(goal, snapshot) {
 
   const goalType = goal.goalType || inferGoalType(goal, accounts);
 
-  if (goalType === "netWorth") return totals.net;
+  // FIRE goals track net worth too (see calculateGoalProgress), not an account.
+  if (goalType === "netWorth" || goalType === "fire") return totals.net;
 
   const account = findGoalAccountInSnapshot(accounts, goal);
   if (!account) return null;
@@ -210,12 +211,16 @@ export function estimateGoalCompletion(goal, state, currentCalc, totals) {
     .filter(row => row.value !== null && Number.isFinite(row.value));
 
   if (rows.length < 2) {
-    return {
-      label: "Need more history",
-      detail: "Save at least 2 monthly snapshots for a forecast.",
-      monthlyRate: 0,
-      kind: "neutral"
-    };
+    // A goal with no linked account has no history at all, however many
+    // months are saved: say so instead of asking for more snapshots.
+    const goalType = currentCalc?.goalType || goal.goalType;
+    const tracksTotals = goalType === "netWorth" || goalType === "fire";
+    const latestKey = Object.keys(state.monthSnapshots || {}).sort().pop();
+    const latestAccounts = latestKey ? state.monthSnapshots[latestKey]?.accounts : state.accounts;
+    const linked = tracksTotals || !!findGoalAccountInSnapshot(latestAccounts || state.accounts || [], goal);
+    return linked
+      ? { label: "Need more history", detail: "Add next month's balances to get a forecast.", monthlyRate: 0, kind: "neutral" }
+      : { label: "No forecast yet", detail: "Link this goal to an account (Edit) to get a forecast.", monthlyRate: 0, kind: "neutral" };
   }
 
   const recent = rows.slice(-12);
