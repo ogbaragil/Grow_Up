@@ -49,12 +49,32 @@ export function compactMoney(value, currency = window.__GROWUP_ACTIVE_CURRENCY |
   const code = isSupportedCurrency(currency) ? currency : "AUD";
   const sign = CURRENCY_SYMBOLS[code] || "$";
   const n = Number(value || 0);
-  if (Math.abs(n) >= 1000000) return `${sign}${(n/1000000).toFixed(1)}M`;
-  if (Math.abs(n) >= 10000) return `${sign}${Math.round(n).toLocaleString("en-US")}`;
-  if (Math.abs(n) >= 1000) return `${sign}${(n/1000).toFixed(1)}k`;
+  if (!Number.isFinite(n)) return "—";
+  const a = Math.abs(n);
+  const neg = n < 0 ? "-" : "";
+  const trim = (x) => x.toFixed(1).replace(/\.0$/, "");
+  if (a >= 1e12) return `${neg}${sign}${trim(a/1e12)}T`;
+  if (a >= 1e9) return `${neg}${sign}${trim(a/1e9)}B`;
+  if (a >= 1e6) return `${neg}${sign}${(a/1e6).toFixed(1)}M`;
+  if (a >= 10000) return `${neg}${sign}${Math.round(a).toLocaleString("en-AU")}`;
+  if (a >= 1000) return `${neg}${sign}${(a/1000).toFixed(1)}K`;
   return money(n, code);
 }
 
+
+// Short form for tight spaces (donut centres, chart labels): $140K, $46.8K, $1.2M.
+export function shortMoney(value, currency = window.__GROWUP_ACTIVE_CURRENCY || "AUD") {
+  const code = isSupportedCurrency(currency) ? currency : "AUD";
+  const sign = CURRENCY_SYMBOLS[code] || "$";
+  const n = Number(value || 0);
+  if (!Number.isFinite(n)) return "—";
+  const a = Math.abs(n), neg = n < 0 ? "-" : "";
+  const fmt = (x, d) => x.toFixed(d).replace(/\.0+$/, "");
+  if (a >= 1e9) return `${neg}${sign}${fmt(a / 1e9, 1)}B`;
+  if (a >= 1e6) return `${neg}${sign}${fmt(a / 1e6, a >= 1e8 ? 0 : 1)}M`;
+  if (a >= 1000) return `${neg}${sign}${fmt(a / 1000, a >= 100000 ? 0 : 1)}K`;
+  return money(n, code);
+}
 
 export function signedMoney(n, currency = window.__GROWUP_ACTIVE_CURRENCY || "AUD") {
   const v = Number(n || 0);

@@ -1,8 +1,8 @@
 import { getCurrentAge } from "./user";
 import { historyRows } from "./history";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "./dates";
-import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, refineDebtPayoffCalcWithHistory } from "./goals";
-import { money } from "./money";
+import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalStatus, refineDebtPayoffCalcWithHistory } from "./goals";
+import { currencySign, money } from "./money";
 import { monthlyEquivalent, upcomingTransactions } from "./transactions";
 
 export function buildGrowUpInsights(state, totals) {
@@ -132,7 +132,7 @@ export function buildWealthTimelineItems(state, scenario = "balanced") {
     return null;
   };
   const futureDate = (months) => months === null || months === undefined ? null : new Date(now.getFullYear(), now.getMonth() + months, 1);
-  const dateLabel = (date) => date ? date.toLocaleDateString("en-US", { month:"long", year:"numeric" }) : monthlyAdd === null ? "Add income & expenses for a forecast" : "Beyond 60 years";
+  const dateLabel = (date) => date ? date.toLocaleDateString("en-AU", { month:"long", year:"numeric" }) : monthlyAdd === null ? "Add income & expenses for a forecast" : "Beyond 60 years";
 
   const rows = [{
     icon:"●",
@@ -160,17 +160,27 @@ export function buildWealthTimelineItems(state, scenario = "balanced") {
     });
   });
 
+  // A goal that already tracks net worth to the same amount replaces the
+  // generic milestone, so one target never shows two different dates.
+  const netWorthGoalTargets = activeGoals
+    .filter(g => (g.goalType === "netWorth" || g.goalType === "fire") && Number(g.target) > 0)
+    .map(g => Number(g.target));
+  const coveredByGoal = (amount) => netWorthGoalTargets.some(t => Math.abs(t - amount) <= amount * 0.02);
+  const hasFireGoal = activeGoals.some(g => g.goalType === "fire");
+  const sign = currencySign(state.currency);
+
   [
-    { amount:100000, title:"First 100k", icon:"💎" },
-    { amount:250000, title:"Quarter Million", icon:"🏛️" },
-    { amount:500000, title:"Half Million", icon:"🚀" },
-    { amount:1000000, title:"Millionaire", icon:"👑" }
-  ].filter(m=>netWorth < m.amount).slice(0,3).forEach(m => {
+    { amount:100000, title:`First ${sign}100K`, icon:"💎" },
+    { amount:250000, title:`${sign}250K`, icon:"🏛️" },
+    { amount:500000, title:`${sign}500K`, icon:"🚀" },
+    { amount:1000000, title:`${sign}1M`, icon:"👑" }
+  ].filter(m=>netWorth < m.amount && !coveredByGoal(m.amount)).slice(0,3).forEach(m => {
     const d = futureDate(monthsTo(m.amount));
     rows.push({
       icon:m.icon,
       title:m.title,
       label:dateLabel(d),
+      target:m.amount,
       detail:`${money(m.amount)} target · ${scenarioConfig.label} case`,
       tone:"gold",
       category:"Wealth Milestone",
@@ -200,7 +210,7 @@ export function buildWealthTimelineItems(state, scenario = "balanced") {
     const d = historicalMonthlyPaydown ? futureDate(Math.ceil(effectiveDebt / historicalMonthlyPaydown)) : null;
     rows.push({
       icon:"⚡",
-      title:"Debt Free",
+      title:"All debts paid off",
       label: historicalMonthlyPaydown ? dateLabel(d) : "Save 2+ snapshots for a forecast",
       detail: historicalMonthlyPaydown
         ? `${money(effectiveDebt)} remaining · ${money(historicalMonthlyPaydown)}/mo avg paydown`
@@ -228,7 +238,7 @@ export function buildWealthTimelineItems(state, scenario = "balanced") {
         detail:`${money(coastFireTarget)} · age ${age}→${retirementAge} at 5% real return${sourceLabel}`, tone:"forecast" },
       { title:"FIRE", icon:"🔥", target: fireTarget,
         detail:`${money(fireTarget)} · 25× annual spend${sourceLabel}`, tone:"gain" }
-    ].filter(m=>netWorth < m.target).forEach((m,i) => {
+    ].filter(m=>netWorth < m.target && !coveredByGoal(m.target) && !(m.title === "FIRE" && hasFireGoal)).forEach((m,i) => {
       const d = futureDate(monthsTo(m.target));
       rows.push({
         icon:m.icon, title:m.title, label:dateLabel(d), detail:m.detail,
@@ -316,51 +326,42 @@ export function sixMonthAnimationStart(state, fallbackValue) {
 
 
 
+// Picks one goal for the Overview card, the same one every time for the same
+// data, and says why it was picked. Order: a goal behind its deadline pace,
+// then the next deadline within a year, then the goal closest to done.
 export function selectSmartDashboardGoal(goals, dashboardState, dashboardTotals, accounts) {
   const activeGoals = (goals || []).filter(g => !g.archived);
   if (!activeGoals.length) return null;
 
-  const enriched = activeGoals.map(goal => {
+  const DAY = 1000 * 60 * 60 * 24;
+  const enriched = activeGoals.map((goal, index) => {
     let calc = calculateGoalProgress(goal, dashboardTotals, accounts);
     calc = refineDebtPayoffCalcWithHistory(goal, dashboardState, calc);
     const forecast = estimateGoalCompletion(goal, dashboardState, calc, dashboardTotals);
-
-    const deadlineScore = goal.deadline
-      ? Math.max(0, new Date(goal.deadline).getTime() - Date.now())
-      : Number.MAX_SAFE_INTEGER;
-
-    const offTrackScore = Math.max(0, 100 - Number(calc.progress || 0));
-    const progressScore = Number(calc.progress || 0);
-
-    return {
-      goal,
-      calc,
-      forecast,
-      deadlineScore,
-      offTrackScore,
-      progressScore
-    };
+    const progress = Number(calc.progress || 0);
+    const deadlineMs = goal.deadline ? new Date(goal.deadline).getTime() - Date.now() : null;
+    const status = goalStatus(calc, goal);
+    return { goal, calc, forecast, index, progress, deadlineMs, status };
   });
 
-  const modes = [
-    enriched.slice().sort((a,b)=>a.deadlineScore-b.deadlineScore)[0],
-    enriched.slice().sort((a,b)=>b.offTrackScore-a.offTrackScore)[0],
-    enriched.slice().sort((a,b)=>b.progressScore-a.progressScore)[0]
-  ].filter(Boolean);
+  const open = enriched.filter(e => e.progress < 100 && !e.calc.noTarget);
+  const pool = open.length ? open : enriched;
+  const byDeadline = (a, b) => (a.deadlineMs ?? Infinity) - (b.deadlineMs ?? Infinity) || a.index - b.index;
 
-  const uniqueModes = [];
-  const seen = new Set();
+  const behind = pool
+    .filter(e => e.deadlineMs != null && e.deadlineMs > 0 && (e.status.label === "Behind pace" || e.forecast.kind === "warning"))
+    .sort(byDeadline)[0];
+  if (behind) return { ...behind, mode: "attention", modeLabel: "Needs attention" };
 
-  for (const item of modes) {
-    if (!seen.has(item.goal.id || item.goal.name)) {
-      seen.add(item.goal.id || item.goal.name);
-      uniqueModes.push(item);
-    }
-  }
+  const soon = pool
+    .filter(e => e.deadlineMs != null && e.deadlineMs > 0 && e.deadlineMs <= 365 * DAY)
+    .sort(byDeadline)[0];
+  if (soon) return { ...soon, mode: "deadline", modeLabel: "Closest deadline" };
 
-  const rotationIndex = Math.floor(Date.now() / 8000) % uniqueModes.length;
-
-  return uniqueModes[rotationIndex] || uniqueModes[0];
+  const top = pool.slice().sort((a, b) => b.progress - a.progress || a.index - b.index)[0];
+  if (top.progress >= 100) return { ...top, mode: "done", modeLabel: "Goal reached" };
+  const label = top.progress >= 75 ? "Nearly there" : pool.length > 1 ? "Most progress" : "Your goal";
+  return { ...top, mode: "progress", modeLabel: label };
 }
 
 

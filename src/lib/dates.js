@@ -3,11 +3,11 @@
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
 export const monthLabel = (key) => {
   const [y,m] = key.split("-").map(Number);
-  return new Date(y, m-1, 1).toLocaleDateString("en-US", { month:"long", year:"numeric" });
+  return new Date(y, m-1, 1).toLocaleDateString("en-AU", { month:"long", year:"numeric" });
 };
 export const shortMonthLabel = (key) => {
   const [y,m] = key.split("-").map(Number);
-  return new Date(y, m-1, 1).toLocaleDateString("en-US", { month:"short", year:"2-digit" }).replace(" ", " '");
+  return new Date(y, m-1, 1).toLocaleDateString("en-AU", { month:"short", year:"2-digit" }).replace(" ", " '");
 };
 export const addMonths = (key, delta) => {
   const [y,m] = key.split("-").map(Number);
@@ -77,5 +77,5 @@ export function timeAgo(iso) {
   if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString("en-AU", { day:"numeric", month:"short", year:"numeric" });
 }

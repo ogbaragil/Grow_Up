@@ -281,8 +281,10 @@ export function estimateGoalCompletion(goal, state, currentCalc, totals) {
   const monthsToFinish = Math.ceil(remaining / monthlyRate);
   const completionKey = addMonths(state.selectedMonth || currentMonthKey(), monthsToFinish);
 
+  const [ey, em] = completionKey.split("-").map(Number);
   return {
     label: monthLabel(completionKey),
+    etaDate: new Date(ey, em - 1, 1).toISOString(),
     detail: `Based on ${money(monthlyRate)}/mo historical pace`,
     monthlyRate,
     monthsToFinish,
@@ -343,7 +345,7 @@ export function goalStatus(calc, goal) {
   }
 
   if (need <= 0) {
-    return { kind:"complete", icon:"✅", label:"Ahead of pace", detail:`On track for ${deadline.toLocaleDateString("en-US",{month:"short",year:"numeric"})}` };
+    return { kind:"complete", icon:"✅", label:"Ahead of pace", detail:`On track for ${deadline.toLocaleDateString("en-AU",{month:"short",year:"numeric"})}` };
   }
 
   const monthlyRate = calc.monthlyRate || 0;
