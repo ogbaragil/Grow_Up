@@ -181,6 +181,8 @@
 .ins-foot { margin: 4px 4px 24px; }
 .ins-foot p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .ins-missing { margin: 0 0 10px; padding: 0 0 0 16px; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; color: var(--text); font-weight: 600; }
+.ins-missing-action { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; min-height: 32px; padding: 0; font-size: 13px; font-weight: 700; color: var(--ins-up); vertical-align: middle; }
+.ins-missing-action:focus-visible { outline: 2px solid var(--ins-up); outline-offset: 2px; border-radius: 8px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .ins-bar i, .ins-split i, .ins-goal-bar i, .ins-lvr i { transition: flex-grow .5s cubic-bezier(.4,0,.2,1), width .5s cubic-bezier(.4,0,.2,1); }

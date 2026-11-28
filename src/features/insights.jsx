@@ -121,7 +121,12 @@ export function InsightsPage({ state, setInsightsOpen, setTab, setHistoryMetric,
                 </li>
               )}
             </ul>
-            <button type="button" className="ins-hero-action" onClick={() => go("history:net")}>See net worth history <ChevronRight size={16} aria-hidden="true" /></button>
+            {change.drivers.length ? (
+              <button type="button" className="ins-hero-action" onClick={() => go("history:net")}>See net worth history <ChevronRight size={16} aria-hidden="true" /></button>
+            ) : (
+              // No balance moved: usually balances that haven't been updated, so send them where that happens.
+              <button type="button" className="ins-hero-action" onClick={() => go("assets")}>Update accounts <ChevronRight size={16} aria-hidden="true" /></button>
+            )}
           </>
         ) : (
           <>
@@ -161,7 +166,12 @@ export function InsightsPage({ state, setInsightsOpen, setTab, setHistoryMetric,
       <footer className="ins-foot">
         {report.missing.length > 0 && (
           <ul className="ins-missing">
-            {report.missing.map(m => <li key={m.key}>{m.text}</li>)}
+            {report.missing.map(m => (
+              <li key={m.key}>
+                {m.text}
+                {m.action && <button type="button" className="ins-missing-action" onClick={() => go(m.action.to)}>{m.action.label}<ChevronRight size={14} aria-hidden="true" /></button>}
+              </li>
+            ))}
           </ul>
         )}
         <p>
