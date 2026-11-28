@@ -2,40 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { ArrowLeft, ChevronDown, ChevronUp, Flag, Lock, RotateCcw, Sparkles, Target } from "lucide-react";
 import { getCurrentAge } from "../lib/user";
-import { getAccountsForSelectedMonth } from "../lib/goals";
-import { latestDashboardState } from "../lib/insights";
 import { compactMoney, currencySign, money, shortMoney } from "../lib/money";
 
-// ── Projection engine ──────────────────────────────────────────────────────
-// Monthly contributions at the end of each month, compounded monthly at the
-// equivalent of the annual rate. With `inflation` set, the rate is converted
-// to a real rate so every value is in today's dollars.
-export const INFLATION_RATE = 2.5;
-
-export function projectWealth({ start, monthly, years, rate, startYear, age, inflation = 0 }) {
-  const s = Math.max(0, Number(start) || 0);
-  const m = Math.max(0, Number(monthly) || 0);
-  const yrs = Math.max(0, Math.round(Number(years) || 0));
-  const nominal = (Number(rate) || 0) / 100;
-  const infl = (Number(inflation) || 0) / 100;
-  const annual = (1 + nominal) / (1 + infl) - 1;
-  const monthlyRate = Math.pow(1 + annual, 1 / 12) - 1;
-  const sy = Number(startYear) || new Date().getFullYear();
-  const a0 = age == null || age === "" ? null : Number(age);
-
-  const rows = [{ year: sy, age: a0, contributions: s, growth: 0, value: s }];
-  let value = s;
-  for (let y = 1; y <= yrs; y++) {
-    for (let k = 0; k < 12; k++) value = value * (1 + monthlyRate) + m;
-    const contributions = s + m * 12 * y;
-    // Growth is cumulative (value minus everything put in), like the other columns.
-    rows.push({ year: sy + y, age: a0 == null ? null : a0 + y, contributions, growth: value - contributions, value });
-  }
-  const futureValue = value;
-  const totalContributions = s + m * 12 * yrs;
-  const totalGrowth = Math.max(0, futureValue - totalContributions);
-  return { rows, futureValue, totalContributions, totalGrowth, endYear: sy + yrs };
-}
+// The projection engine lives in lib/projection.js, shared with the Wealth
+// Timeline so both pages give the same dates.
+import { INFLATION_RATE, projectWealth, investableAssets } from "../lib/projection";
+export { INFLATION_RATE, projectWealth };
 
 const MILESTONE_LADDER = [100000, 250000, 500000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000];
 
@@ -54,19 +26,6 @@ const clampTo = (key, v) => {
 };
 const roundTo = (n, step) => Math.round((Number(n) || 0) / step) * step;
 const roundMoney = (n) => (Math.abs(n) >= 100000 ? roundTo(n, 1000) : roundTo(n, 10));
-
-const INVESTABLE = new Set(["savings", "investment", "super", "emergency"]);
-
-function investableAssets(state) {
-  try {
-    const accounts = getAccountsForSelectedMonth(latestDashboardState(state)) || [];
-    return accounts
-      .filter((a) => a.kind === "asset" && INVESTABLE.has(a.subtype))
-      .reduce((sum, a) => sum + Math.max(0, Number(a.balance) || 0), 0);
-  } catch {
-    return 0;
-  }
-}
 
 // Editable value: select-all on focus, commit on blur or Enter, Esc cancels.
 // The first key typed after focusing replaces the old value, even where the
@@ -260,7 +219,11 @@ function signedCompact(n) {
   return `${v > 0 ? "+" : "−"}${shortMoney(Math.abs(v))}`;
 }
 
-export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, setEditor, readOnly = false, showUpgrade, target = null }) {
+export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, setEditor, readOnly = false, showUpgrade, target: targetProp = null }) {
+  // `target` is a number, or from the Wealth Timeline an object with the
+  // amount your investments need to reach and the Timeline's own inputs.
+  const handoff = targetProp && typeof targetProp === "object" ? targetProp : null;
+  const target = handoff ? Number(handoff.amount) || 0 : Number(targetProp) || 0;
   const sign = currencySign(state.currency);
   const age = getCurrentAge(state.profile);
   const retireAge = Number(state.profile?.retirementAge) || 65;
@@ -288,8 +251,9 @@ export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, s
   // `plan` = the user's own saved inputs (what the input card edits).
   // `scenario` = a what-if previewed on top of the plan; never saved.
   const [plan, setPlan] = useState(initial);
-  const [scenarioKey, setScenarioKey] = useState(null);
-  const [real, setReal] = useState(state.profile?.compoundReal !== false);
+  const [scenarioKey, setScenarioKey] = useState(handoff?.inputs ? "tl" : null);
+  // The Timeline is always in today's dollars, so show the same here.
+  const [real, setReal] = useState(handoff?.inputs ? true : state.profile?.compoundReal !== false);
   const [showTable, setShowTable] = useState(false);
 
   const commit = (key, value) => {
@@ -320,11 +284,18 @@ export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, s
       { key: "rm2", label: "−2% return", patch: { rate: clampTo("rate", plan.rate - 2) } },
       { key: "y5", label: "5 more years", patch: { years: clampTo("years", plan.years + 5) } },
     ];
+    if (handoff?.inputs) {
+      const t = handoff.inputs;
+      list.unshift({ key: "tl", label: "Timeline pace", patch: {
+        start: clampTo("start", t.start), monthly: clampTo("monthly", t.monthly), rate: clampTo("rate", t.rate),
+        years: clampTo("years", Math.max(plan.years, 1)),
+      } });
+    }
     if (age != null && retireAge > age && retireAge - age !== plan.years) {
       list.splice(4, 0, { key: "ret", label: `To age ${retireAge}`, patch: { years: clampTo("years", retireAge - age) } });
     }
     return list;
-  }, [plan, age, retireAge]);
+  }, [plan, age, retireAge, handoff]);
 
   const planProj = useMemo(() => projectWealth({ ...plan, ...withAge }), [plan, age, inflation]);
   const active = scenarioDefs.find((s) => s.key === scenarioKey) || null;
@@ -444,7 +415,11 @@ export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, s
           return (
             <div className="cx-target" role="status">
               <Flag size={15} aria-hidden="true" />
-              <span>{hit
+              <span>{handoff?.netTarget && active?.key === "tl"
+                ? (hit
+                  ? `At the Timeline's pace, your investments reach ${shortMoney(target)} in ${hit.year}${hit.age != null ? `, at age ${hit.age}` : ""}. With your other assets and debts, that's ${shortMoney(handoff.netTarget)} net worth.`
+                  : `At the Timeline's pace, your investments don't reach ${shortMoney(target)} in ${view.years} years.`)
+                : hit
                 ? `This plan reaches ${shortMoney(target)} in ${hit.year}${hit.age != null ? `, at age ${hit.age}` : ""}.`
                 : `This plan doesn't reach ${shortMoney(target)} in ${view.years} years. Try a what-if below.`}</span>
             </div>
