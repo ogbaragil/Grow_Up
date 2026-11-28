@@ -344,7 +344,7 @@ function DebtSection({ report, go }) {
           <ul className="ins-debts">
             {debt.other.rows.map(r => (
               <li key={r.account.id || r.name}>
-                <span>{r.name}<small>{money(r.balance)}{r.rate > 0 ? ` at ${r.assumed ? "about " : ""}${r.rate}%` : ", no interest"}</small></span>
+                <span>{r.name}<small>{money(r.balance)}{r.rate > 0 ? ` at ${r.assumed ? "about " : ""}${Number(r.rate.toFixed(2))}%` : ", no interest"}</small></span>
                 <strong>{r.monthlyInterest >= 1 ? `${money(r.monthlyInterest)}/mo` : "—"}</strong>
               </li>
             ))}
@@ -352,7 +352,7 @@ function DebtSection({ report, go }) {
           {debt.other.change && Math.abs(debt.other.change.amount) >= 50 && (
             <p className={`ins-note ${debt.other.change.amount < 0 ? "good" : ""}`}>{debt.other.change.amount < 0 ? "Down" : "Up"} {money(Math.abs(debt.other.change.amount))} in the last {debt.other.change.months} {debt.other.change.months === 1 ? "month" : "months"}, not counting your home loan.</p>
           )}
-          {debt.other.anyAssumed && <p className="ins-fine">Uses typical rates (cards 20%, personal loans 11%, car loans 9%) where an account has no rate.</p>}
+          {debt.other.anyAssumed && <p className="ins-fine">Rates marked "about" are typical rates (cards 20%, personal loans 11%, car loans 9%), used where an account has no rate set. Add the rate in Accounts to use your own.</p>}
         </>
       )}
       <SectionAction label="Open Accounts" onClick={() => go("assets")} />
