@@ -1,7 +1,7 @@
 import { historyRows } from "../lib/history";
 import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Repeat2, Menu, ChevronDown, TrendingUp, LogOut, CalendarDays, Check, ArrowRight, PieChart } from "lucide-react";
+import { Repeat2, Menu, ChevronDown, TrendingUp, LogOut, CalendarDays, Check, ArrowRight, PieChart, Lock } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Card, EmptyState } from "../components/ui";
 import { CompactTxn } from "./cashflow";
@@ -9,7 +9,9 @@ import { InsightsStrip } from "./insights";
 import { WealthTimelineBriefCard } from "./timeline";
 import { addMonths, monthLabel, shortMonthLabel } from "../lib/dates";
 import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, refineDebtPayoffCalcWithHistory } from "../lib/goals";
-import { computeTotals, latestDashboardState, selectSmartDashboardGoal, sixMonthAnimationStart, upcomingTransactionsForDashboard, weightedThreeMonthMomentum } from "../lib/insights";
+import { computeTotals, latestDashboardState, selectSmartDashboardGoal, sixMonthAnimationStart } from "../lib/insights";
+import { monthlyChanges, threeMonthChange, upcomingWithin } from "../lib/overviewCarousel";
+import "./overview-carousel.css";
 import { money, signedMoney } from "../lib/money";
 import { upcomingTransactions } from "../lib/transactions";
 import { AppIcon } from "../components/AppIcon";
@@ -68,69 +70,259 @@ export function CompactOverviewHeader({ title, sub, isDemo=false, setMenuOpen })
 
 
 
-export function useAutoCarousel(itemCount = 3, intervalMs = 5200, resumeDelayMs = 5200) {
-  const ref = React.useRef(null);
-  const timerRef = React.useRef(null);
-  const resumeRef = React.useRef(null);
+// ── Overview carousel ────────────────────────────────────────────────────
+// Three equal, fixed-height cards (Momentum, Coming up, Monthly plan) in a
+// full-bleed, swipeable track. No autoplay: the first time the carousel is
+// on screen it nudges once to show it swipes, then stays where the user
+// leaves it. Styles live in ./overview-carousel.css (ovc-* classes).
+
+const CAROUSEL_NUDGE_KEY = "growup_overview_carousel_nudged_v1";
+
+function prefersReducedMotion() {
+  try { return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true; } catch { return false; }
+}
+
+export function useCarouselTrack(count) {
+  const ref = useRef(null);
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [nudging, setNudging] = useState(false);
 
-  const scrollToIndex = React.useCallback((nextIndex) => {
-    const el = ref.current;
-    if (!el || itemCount <= 0) return;
-
-    const clamped = ((nextIndex % itemCount) + itemCount) % itemCount;
-    const child = el.children?.[clamped];
-
-    if (child) {
-      el.scrollTo({ left: child.offsetLeft, behavior: "smooth" });
-    }
-
-    setIndex(clamped);
-  }, [itemCount]);
-
-  const pauseThenResume = React.useCallback(() => {
-    setPaused(true);
-    window.clearTimeout(resumeRef.current);
-    resumeRef.current = window.setTimeout(() => setPaused(false), resumeDelayMs);
-  }, [resumeDelayMs]);
-
-  useEffect(() => {
-    if (paused || itemCount <= 1) return;
-
-    timerRef.current = window.setInterval(() => {
-      scrollToIndex(index + 1);
-    }, intervalMs);
-
-    return () => window.clearInterval(timerRef.current);
-  }, [paused, index, itemCount, intervalMs, scrollToIndex]);
-
+  // Keep the active dot in step with the user's swipe.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-
+    let frame = 0;
     const onScroll = () => {
-      const children = Array.from(el.children || []);
-      if (!children.length) return;
-
-      const nearest = children.reduce((best, child, i) => {
-        const distance = Math.abs(child.offsetLeft - el.scrollLeft);
-        return distance < best.distance ? { index: i, distance } : best;
-      }, { index: 0, distance: Infinity });
-
-      setIndex(nearest.index);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const cards = Array.from(el.children);
+        if (!cards.length) return;
+        const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+        const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+        let nearest = 0;
+        let best = Infinity;
+        cards.forEach((card, i) => {
+          const d = Math.abs(card.offsetLeft - pad - el.scrollLeft);
+          if (d < best) { best = d; nearest = i; }
+        });
+        setIndex(atEnd ? cards.length - 1 : nearest);
+      });
     };
-
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    return () => { el.removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
+  }, [count]);
+
+  // One gentle nudge, once per device, the first time the carousel is in view.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || count < 2 || prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
+    try { if (localStorage.getItem(CAROUSEL_NUDGE_KEY)) return; } catch { return; }
+    let timer = 0;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      io.disconnect();
+      timer = window.setTimeout(() => {
+        if (el.scrollLeft > 4) return; // the user already swiped
+        setNudging(true);
+        try { localStorage.setItem(CAROUSEL_NUDGE_KEY, "1"); } catch {}
+        timer = window.setTimeout(() => setNudging(false), 1100);
+      }, 600);
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => { io.disconnect(); window.clearTimeout(timer); };
+  }, [count]);
+
+  const scrollToIndex = useCallback((i) => {
+    const el = ref.current;
+    const card = el?.children?.[i];
+    if (!card) return;
+    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    el.scrollTo({ left: card.offsetLeft - pad, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    setIndex(i);
   }, []);
 
-  useEffect(() => () => {
-    window.clearInterval(timerRef.current);
-    window.clearTimeout(resumeRef.current);
-  }, []);
+  return { ref, index, nudging, scrollToIndex };
+}
 
-  return { ref, index, scrollToIndex, pauseThenResume };
+function CarouselCard({ className = "", eyebrow, title, onOpen, openLabel, children }) {
+  return (
+    <article className={`ovc-card ${className}`} onClick={onOpen || undefined} data-clickable={onOpen ? "true" : undefined}>
+      <header className="ovc-head">
+        <div>
+          <p className="ovc-eyebrow">{eyebrow}</p>
+          <h2 className="ovc-title">{title}</h2>
+        </div>
+        {onOpen && (
+          <button type="button" className="ovc-open" onClick={(e) => { e.stopPropagation(); onOpen(); }} aria-label={openLabel}>
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+      {children}
+    </article>
+  );
+}
+
+function MomentumBars({ changes }) {
+  // Ups grow from a shared baseline, downs hang below it. The baseline sits
+  // where the biggest rise and biggest fall split the height, so one small
+  // dip doesn't waste half the chart.
+  const maxUp = Math.max(0, ...changes.map(c => c.change));
+  const maxDown = Math.max(0, ...changes.map(c => -c.change));
+  const total = Math.max(1, maxUp + maxDown);
+  const split = maxUp + maxDown > 0 ? maxUp / total : 1;
+  return (
+    <div className="ovc-bars" style={{ "--ovc-split": split }} aria-hidden="true">
+      {changes.map(c => {
+        const h = Math.max(4, (Math.abs(c.change) / total) * 100);
+        const kind = c.change < 0 ? "down" : c.change > 0 ? "up" : "flat";
+        return (
+          <div className="ovc-bar-col" key={c.key}>
+            <div className="ovc-bar-area">
+              <span className={`ovc-bar ${kind}`} style={{ "--h": `${h}%` }} />
+            </div>
+            <small>{shortMonthLabel(c.key).split(" ")[0]}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MomentumCard({ state, totals, setHistoryMetric }) {
+  const summary = threeMonthChange(state, totals.net);
+  const changes = monthlyChanges(state, totals.net, 6);
+
+  if (!summary) {
+    const next = addMonths(state.selectedMonth, 1);
+    const nextName = monthLabel(next).split(" ")[0];
+    return (
+      <CarouselCard className="ovc-momentum ovc-locked" eyebrow="3-month change" title="Momentum">
+        <div className="ovc-locked-body">
+          <span className="ovc-lock" aria-hidden="true"><Lock size={16} /></span>
+          <div>
+            <strong>Starts in {nextName}</strong>
+            <p>Update your balances on 1 {nextName} to see your first trend.</p>
+          </div>
+        </div>
+        <div className="ovc-bars ovc-bars-ghost" aria-hidden="true">
+          {[38, 52, 30, 64, 46, 72].map((h, i) => (
+            <div className="ovc-bar-col" key={i}><div className="ovc-bar-area"><span className="ovc-bar" style={{ "--h": `${h}%` }} /></div><small>&nbsp;</small></div>
+          ))}
+        </div>
+      </CarouselCard>
+    );
+  }
+
+  const down = summary.change < 0;
+  const value = signedMoney(summary.change);
+  const pct = summary.pct == null ? null : `${summary.pct >= 0 ? "+" : "-"}${Math.abs(summary.pct).toFixed(Math.abs(summary.pct) < 10 ? 1 : 0)}%`;
+  const eyebrow = summary.months === 1 ? "1-month change" : `${summary.months}-month change`;
+  const since = monthLabel(summary.fromKey).split(" ")[0];
+  return (
+    <CarouselCard className="ovc-momentum" eyebrow={eyebrow} title="Momentum" onOpen={() => setHistoryMetric("net")} openLabel="Open net worth history">
+      <div className="ovc-figure">
+        <strong className={`ovc-number ${down ? "down" : "up"} ${value.length > 9 ? "long" : ""}`}>{value}</strong>
+        {pct && <span className={`ovc-chip ${down ? "down" : "up"}`}>{pct}</span>}
+      </div>
+      <span className="ovc-sr">Net worth {down ? "down" : "up"} {money(Math.abs(summary.change))}{pct ? ` (${pct})` : ""} since {since}.</span>
+      <MomentumBars changes={changes} />
+    </CarouselCard>
+  );
+}
+
+function ComingUpCard({ state, setTab }) {
+  const { items, more } = upcomingWithin(state, 30, 3);
+  const open = () => setTab("cash");
+  return (
+    <CarouselCard className="ovc-upcoming" eyebrow="Next 30 days" title="Coming up" onOpen={open} openLabel="Open Cash Flow">
+      {items.length ? (
+        <ul className="ovc-list">
+          {items.map(txn => (
+            <li className="ovc-row" key={`${txn.id}-${txn.occurrenceDate || txn.dateObj?.toISOString?.() || ""}`}>
+              <span className={`ovc-row-icon ${txn.type === "income" ? "income" : "expense"}`}>
+                <AppIcon icon={txn.icon} fallback={txn.type === "income" ? "💵" : "💳"} />
+              </span>
+              <span className="ovc-row-text">
+                <strong>{txn.name}</strong>
+                <small>{txn.dateObj.toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</small>
+              </span>
+              <b className={txn.type === "income" ? "up" : "down"}>
+                {txn.type === "income" ? "+" : "-"}{money(txn.amount)}
+              </b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ovc-empty">Nothing due in the next 30 days.</p>
+      )}
+      {more > 0 && (
+        <button type="button" className="ovc-more" onClick={(e) => { e.stopPropagation(); open(); }}>
+          +{more} more
+        </button>
+      )}
+    </CarouselCard>
+  );
+}
+
+function MonthlyPlanCard({ totals, setTab }) {
+  const income = Math.max(0, Number(totals.income || 0));
+  const expenses = Math.max(0, Number(totals.expenses || 0));
+  const surplus = income - expenses;
+  const open = () => setTab("cash");
+  const empty = income === 0 && expenses === 0;
+  const spentPct = income > 0 ? Math.min(100, (expenses / income) * 100) : (expenses > 0 ? 100 : 0);
+
+  return (
+    <CarouselCard className="ovc-plan" eyebrow="Cash flow" title="Monthly plan" onOpen={open} openLabel="Open Cash Flow">
+      {empty ? (
+        <p className="ovc-empty">Add your income and regular bills to see what's left each month.</p>
+      ) : (
+        <>
+          <div className="ovc-figure">
+            <strong className={`ovc-number ${surplus < 0 ? "down" : "neutral"} ${signedMoney(surplus).length > 9 ? "long" : ""}`}>{signedMoney(surplus)}</strong>
+          </div>
+          <p className="ovc-figure-sub">{surplus < 0 ? "short each month" : "left over each month"}</p>
+          <div className="ovc-split" role="img" aria-label={`Income ${money(income)}, bills and spending ${money(expenses)}, ${surplus < 0 ? "short" : "left over"} ${money(Math.abs(surplus))}`}>
+            {expenses > 0 && <span className="ovc-split-spent" style={{ width: `${spentPct}%` }} />}
+            {surplus > 0 && <span className="ovc-split-left" style={{ width: `${100 - spentPct}%` }} />}
+          </div>
+          <div className="ovc-legend">
+            {expenses > 0 && <span><i className="spent" />Bills &amp; spending <b>{money(expenses)}</b></span>}
+            <span className="ovc-legend-income">of <b>{money(income)}</b> income</span>
+          </div>
+        </>
+      )}
+    </CarouselCard>
+  );
+}
+
+const CAROUSEL_CARD_NAMES = ["Momentum", "Coming up", "Monthly plan"];
+
+export function OverviewCarousel({ state, totals, setTab, setHistoryMetric }) {
+  const count = CAROUSEL_CARD_NAMES.length;
+  const track = useCarouselTrack(count);
+  return (
+    <section className="ovc" aria-roledescription="carousel" aria-label="This month at a glance">
+      <div className={`ovc-track${track.nudging ? " is-nudging" : ""}`} ref={track.ref}>
+        <MomentumCard state={state} totals={totals} setHistoryMetric={setHistoryMetric} />
+        <ComingUpCard state={state} setTab={setTab} />
+        <MonthlyPlanCard totals={totals} setTab={setTab} />
+      </div>
+      <div className="ovc-dots">
+        {CAROUSEL_CARD_NAMES.map((name, i) => (
+          <button
+            key={name}
+            type="button"
+            className={track.index === i ? "active" : ""}
+            aria-label={`Show ${name}`}
+            aria-current={track.index === i ? "true" : undefined}
+            onClick={() => track.scrollToIndex(i)}
+          />
+        ))}
+      </div>
+    </section>
+  );
 }
 
 
@@ -259,29 +451,14 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
 
   const animatedStartNetWorth = sixMonthAnimationStart(dashboardState, dashboardTotals.prevNet || dashboardTotals.net);
   const animatedNetWorth = useAnimatedNumber(dashboardTotals.net, animatedStartNetWorth, 1300);
-  const momentumScore = weightedThreeMonthMomentum(dashboardState, dashboardTotals.net);
   // A brand-new user has one month of data: no "last month" to compare with
   // and no trend yet. Show their starting point instead of fake deltas.
   const hasPrevMonth = Boolean(dashboardState.monthSnapshots?.[addMonths(dashboardState.selectedMonth, -1)]);
-  const hasTrend = historyRows(dashboardState).length >= 2;
-  const animatedMomentum = useAnimatedNumber(momentumScore, 0, 1100);
-
-  const upcomingMiniTxns = upcomingTransactionsForDashboard(dashboardState, 4);
-  // Momentum only joins the carousel once there's a trend to show.
-  const carouselCount = hasTrend ? 3 : 2;
-  const dashboardCarousel = useAutoCarousel(carouselCount, 5600, 5200);
   const chartRows = historyRows(dashboardState).slice().reverse().slice(-6);
   const chartValues = chartRows.map(r => Number(r.net || 0));
   const min = Math.min(...chartValues, dashboardTotals.net);
   const max = Math.max(...chartValues, dashboardTotals.net);
   const range = Math.max(1, max - min);
-  const points = chartValues.length
-    ? chartValues.map((v, i) => {
-        const x = chartValues.length === 1 ? 0 : (i / (chartValues.length - 1)) * 300;
-        const y = 128 - ((v - min) / range) * 104;
-        return `${x},${y}`;
-      }).join(" ")
-    : "0,120 300,80";
 
   let goalCalc = smartGoal?.calc || null;
   let goalForecast = smartGoal?.forecast || null;
@@ -422,116 +599,12 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
         );
       })()}
 
-      <section className="minimal-feature-carousel" aria-label="Dashboard highlights">
-        <div
-          className="feature-track"
-          ref={dashboardCarousel.ref}
-          onTouchStart={dashboardCarousel.pauseThenResume}
-          onMouseDown={dashboardCarousel.pauseThenResume}
-          onWheel={dashboardCarousel.pauseThenResume}
-          onScroll={dashboardCarousel.pauseThenResume}
-        >
-          {/* Card 1 — Momentum (once there are two months of balances) */}
-          {hasTrend && (
-          <article className="minimal-chart-card feature-slide dark-momentum-card">
-            <div className="minimal-row">
-              <div>
-                <p>3-month weighted trend</p>
-                <h2>Momentum</h2>
-              </div>
-              <strong>{hasTrend ? `${animatedMomentum >= 0 ? "+" : ""}${Math.round(animatedMomentum)}%` : "—"}</strong>
-            </div>
-            {hasTrend ? (
-              <svg viewBox="0 0 300 140" className="minimal-trend-svg" role="img" aria-label={`Net worth over the last ${chartValues.length} months, ${Math.round(animatedMomentum) >= 0 ? "up" : "down"} ${Math.abs(Math.round(animatedMomentum))}% weighted trend`} onClick={()=>setHistoryMetric("net")}>
-                <polyline points={points} />
-              </svg>
-            ) : (
-              <p className="momentum-empty">Update your balances next month and your trend will appear here.</p>
-            )}
-            <span className="feature-caption">
-              {!hasTrend ? "Needs two months of balances" : animatedMomentum >= 10 ? "Strong positive trend" : animatedMomentum >= 0 ? "Positive trend" : "Negative trend — review your goals"}
-            </span>
-          </article>
-          )}
-
-          {/* Card 2 — Upcoming Transactions */}
-          <article className="minimal-upcoming-card feature-slide">
-            <div className="upcoming-card-head">
-              <div>
-                <p>Next 7 days</p>
-                <h2>Coming up</h2>
-              </div>
-              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
-            </div>
-            <div className="upcoming-mini-list">
-              {upcomingMiniTxns.length ? upcomingMiniTxns.map(txn => (
-                <div className="upcoming-mini-item" key={`${txn.id}-${txn.occurrenceDate || txn.dateObj?.toISOString?.() || ""}`}>
-                  <span className={`upcoming-icon ${txn.type === "income" ? "income" : "expense"}`}>
-                    <AppIcon icon={txn.icon} fallback={txn.type === "income" ? "💵" : "💳"} />
-                  </span>
-                  <div>
-                    <strong>{txn.name}</strong>
-                    <small>{txn.dateObj.toLocaleDateString("en-AU", { month:"short", day:"numeric" })}</small>
-                  </div>
-                  <b className={txn.type === "income" ? "gain" : "risk"}>
-                    {txn.type === "income" ? "+" : "-"}{money(txn.amount)}
-                  </b>
-                </div>
-              )) : (
-                <div className="upcoming-empty">No upcoming transactions in the next 7 days.</div>
-              )}
-            </div>
-          </article>
-
-          {/* Card 3 — Cash Flow (real data) */}
-          <article className="minimal-cash-snapshot-card feature-slide">
-            <div className="upcoming-card-head">
-              <div>
-                <p>Cash flow</p>
-                <h2>This month</h2>
-              </div>
-              <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
-            </div>
-            <div className="cash-snapshot-big">
-              <strong className={dashboardTotals.income - dashboardTotals.expenses >= 0 ? "" : "danger"}>
-                {signedMoney(dashboardTotals.income - dashboardTotals.expenses)}
-              </strong>
-              <span>monthly surplus</span>
-            </div>
-            <div className="cash-real-bars">
-              <div className="cash-real-bar-row">
-                <span>Income</span>
-                <div className="cash-bar-track">
-                  <div className="cash-bar-fill income" style={{width: dashboardTotals.income > 0 ? "100%" : "0%"}}/>
-                </div>
-                <b className="gain">{money(dashboardTotals.income)}</b>
-              </div>
-              <div className="cash-real-bar-row">
-                <span>Expenses</span>
-                <div className="cash-bar-track">
-                  <div className="cash-bar-fill expense" style={{width: dashboardTotals.income > 0 ? `${Math.min(100, (dashboardTotals.expenses/dashboardTotals.income)*100)}%` : "100%"}}/>
-                </div>
-                <b className="risk">-{money(dashboardTotals.expenses)}</b>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <div className="feature-dots">
-          {Array.from({ length: carouselCount }, (_, i) => i).map(i => (
-            <button
-              key={i}
-              type="button"
-              className={dashboardCarousel.index === i ? "active" : ""}
-              onClick={() => {
-                dashboardCarousel.pauseThenResume();
-                dashboardCarousel.scrollToIndex(i);
-              }}
-              aria-label={`Show dashboard card ${i + 1}`}
-            />
-          ))}
-        </div>
-      </section>
+      <OverviewCarousel
+        state={dashboardState}
+        totals={dashboardTotals}
+        setTab={setTab}
+        setHistoryMetric={setHistoryMetric}
+      />
 
       {topAsset && (
         <section className="minimal-top-asset-card" onClick={()=>setHistoryMetric("assets")}>

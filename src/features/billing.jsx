@@ -20,7 +20,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
     goals: `You've used all ${PRO_LIMITS.goals} free goals. Pro gives you unlimited.`,
     transactions: `You've used all ${PRO_LIMITS.transactions} free cash flow items. Pro gives you unlimited.`,
     timeline: "Wealth Timeline is a Pro feature.",
-    insights: "Insights is a Pro feature.",
+    insights: "Pro Insights shows which goals are slipping, what your debt costs and your money date.",
     compound: "Compound Wealth calculator is a Pro feature.",
   };
 

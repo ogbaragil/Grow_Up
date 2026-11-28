@@ -1,0 +1,423 @@
+/* =========================================================
+   Overview carousel (ovc-*) and Overview block rhythm.
+   Scoped to .minimal-dashboard-screen so nothing else changes.
+   The global stylesheet uses !important widely, so the few rules
+   that must win over it say so.
+   ========================================================= */
+
+.minimal-dashboard-screen {
+  --ovc-gutter: 18px;
+  --ovc-gap: 12px;
+  --ovc-peek: 36px;
+  --ovc-height: 214px;
+  --ovc-radius: 24px;
+  --ovc-card: #FFFFFF;
+  --ovc-border: rgba(16, 18, 20, .06);
+  --ovc-shadow: 0 10px 28px rgba(16, 18, 20, .07);
+  --ovc-text: #15181D;
+  --ovc-muted: #727782;
+  --ovc-green: #2F8F5B;
+  --ovc-green-text: #23774A;
+  --ovc-green-soft: rgba(47, 143, 91, .11);
+  --ovc-rust: #C9603F;
+  --ovc-rust-text: #B3502F;
+  --ovc-rust-soft: rgba(201, 96, 63, .11);
+  --ovc-track-bg: rgba(16, 18, 20, .06);
+  --ovc-icon-bg: rgba(16, 18, 20, .05);
+}
+:root[data-theme="dark"] .minimal-dashboard-screen {
+  --ovc-card: var(--card, #111A2C);
+  --ovc-border: rgba(255, 255, 255, .08);
+  --ovc-shadow: 0 14px 30px rgba(0, 0, 0, .34);
+  --ovc-text: #FFFFFF;
+  --ovc-muted: #A8ADB9;
+  --ovc-green: #5CC98B;
+  --ovc-green-text: #6FD39A;
+  --ovc-green-soft: rgba(111, 211, 154, .14);
+  --ovc-rust: #E8876A;
+  --ovc-rust-text: #F0937A;
+  --ovc-rust-soft: rgba(240, 147, 122, .14);
+  --ovc-track-bg: rgba(255, 255, 255, .09);
+  --ovc-icon-bg: rgba(255, 255, 255, .07);
+}
+
+/* ---------- Overview rhythm: one 16pt gap between blocks ---------- */
+.minimal-dashboard-screen > :not(.minimal-dashboard-head) {
+  margin-top: 0 !important;
+  margin-bottom: 16px !important;
+}
+/* Mid-size cards share one corner radius. */
+.minimal-dashboard-screen .overview-goal-card-v2,
+.minimal-dashboard-screen .minimal-top-asset-card {
+  border-radius: var(--ovc-radius) !important;
+}
+
+/* ---------- Track: full bleed, snap to the gutter ---------- */
+.minimal-dashboard-screen .ovc {
+  margin-left: calc(-1 * var(--ovc-gutter)) !important;
+  margin-right: calc(-1 * var(--ovc-gutter)) !important;
+}
+.ovc-track {
+  position: relative;
+  display: flex;
+  gap: var(--ovc-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--ovc-gutter);
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* Room for the card shadow so it isn't clipped by the scroll box. */
+  padding: 8px var(--ovc-gutter) 32px;
+  margin-bottom: -24px;
+}
+.ovc-track::-webkit-scrollbar { display: none; }
+
+.ovc-card {
+  /* Track content width minus (peek − gutter + gap): 324pt on a 390pt phone,
+     so 36pt of the next card shows, running off the screen edge. */
+  flex: 0 0 calc(100% - (var(--ovc-peek) - var(--ovc-gutter) + var(--ovc-gap)));
+  max-width: 420px;
+  height: var(--ovc-height);
+  box-sizing: border-box;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+  border-radius: var(--ovc-radius);
+  background: var(--ovc-card);
+  border: 1px solid var(--ovc-border);
+  box-shadow: var(--ovc-shadow);
+  color: var(--ovc-text);
+  overflow: hidden;
+  text-align: left;
+}
+.ovc-card[data-clickable] { cursor: pointer; }
+.ovc-card[data-clickable]:active { transform: scale(.99); transition: transform .12s ease; }
+
+/* One-time hint that the carousel swipes. */
+.ovc-track.is-nudging > .ovc-card { animation: ovc-nudge 1s cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes ovc-nudge {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(-40px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ovc-track.is-nudging > .ovc-card { animation: none; }
+  .ovc-card[data-clickable]:active { transform: none; }
+}
+
+/* ---------- Card header ---------- */
+.ovc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.ovc-eyebrow {
+  margin: 0 0 3px !important;
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  font-weight: 800 !important;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ovc-muted) !important;
+}
+.ovc-title {
+  margin: 0 !important;
+  font-size: 17px !important;
+  line-height: 1.2 !important;
+  font-weight: 850 !important;
+  letter-spacing: -.01em;
+  color: var(--ovc-text) !important;
+}
+.ovc-open {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: -2px -4px 0 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ovc-icon-bg);
+  color: var(--ovc-text);
+  cursor: pointer;
+}
+
+/* ---------- Big figure ---------- */
+.ovc-figure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ovc-number {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 850;
+  letter-spacing: -.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ovc-number.long { font-size: 24px; }
+.ovc-number.up { color: var(--ovc-green-text); }
+.ovc-number.down { color: var(--ovc-rust-text); }
+.ovc-number.neutral { color: var(--ovc-text); }
+.ovc-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ovc-chip.up { background: var(--ovc-green-soft); color: var(--ovc-green-text); }
+.ovc-chip.down { background: var(--ovc-rust-soft); color: var(--ovc-rust-text); }
+.ovc-figure-sub {
+  margin: 2px 0 0 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--ovc-muted) !important;
+}
+.ovc-sr {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Momentum: monthly change bars ---------- */
+.ovc-bars {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ovc-bar-col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.ovc-bar-area {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+}
+/* Baseline: --ovc-split is the share of the height above it (1 = all rises). */
+.ovc-bar-area::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(var(--ovc-split, 1) * 100%);
+  height: 1px;
+  background: var(--ovc-track-bg);
+}
+.ovc-bar {
+  position: absolute;
+  left: 50%;
+  width: min(100%, 22px);
+  transform: translateX(-50%);
+  border-radius: 6px;
+}
+.ovc-bar.up, .ovc-bar.flat {
+  bottom: calc((1 - var(--ovc-split, 1)) * 100%);
+  height: var(--h);
+  background: var(--ovc-green);
+}
+.ovc-bar.flat { background: var(--ovc-track-bg); }
+.ovc-bar.down {
+  top: calc(var(--ovc-split, 1) * 100%);
+  height: var(--h);
+  background: var(--ovc-rust);
+}
+.ovc-bar-col small {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ovc-muted);
+}
+
+/* Locked Momentum (fewer than two months of balances) */
+.ovc-locked-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ovc-lock {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ovc-icon-bg);
+  color: var(--ovc-muted);
+}
+.ovc-locked-body strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ovc-text);
+}
+.ovc-locked-body p {
+  margin: 2px 0 0 !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+  color: var(--ovc-muted) !important;
+}
+.ovc-bars-ghost .ovc-bar {
+  bottom: 0;
+  height: var(--h);
+  background: var(--ovc-track-bg);
+}
+.ovc-bars-ghost .ovc-bar-area::after { display: none; }
+
+/* ---------- Coming up ---------- */
+.ovc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ovc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  min-width: 0;
+}
+.ovc-row-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.ovc-row-icon.income { background: var(--ovc-green-soft); color: var(--ovc-green-text); }
+.ovc-row-icon.expense { background: var(--ovc-rust-soft); color: var(--ovc-rust-text); }
+.ovc-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ovc-row-text strong {
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--ovc-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ovc-row-text small {
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--ovc-muted);
+}
+.ovc-row b {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.ovc-row b.up { color: var(--ovc-green-text); }
+.ovc-row b.down { color: var(--ovc-rust-text); }
+.ovc-more {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ovc-muted);
+  cursor: pointer;
+}
+.ovc-empty {
+  margin: auto 0 !important;
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+  font-weight: 600 !important;
+  color: var(--ovc-muted) !important;
+}
+
+/* ---------- Monthly plan ---------- */
+.ovc-split {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  margin-top: auto;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ovc-track-bg);
+}
+.ovc-split span { display: block; height: 100%; border-radius: 999px; }
+.ovc-split-spent { background: var(--ovc-rust); }
+.ovc-split-left { background: var(--ovc-green); }
+.ovc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ovc-muted);
+}
+.ovc-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ovc-legend b { color: var(--ovc-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ovc-legend i { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+.ovc-legend i.spent { background: var(--ovc-rust); }
+.ovc-legend-income { margin-left: auto; }
+
+/* ---------- Dots: 6pt marks, 24pt targets ---------- */
+.ovc-dots {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.ovc-dots button {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+  cursor: pointer;
+}
+.ovc-dots button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: rgba(21, 24, 29, .22);
+  transition: width .2s ease, background .2s ease;
+}
+.ovc-dots button.active::after { width: 18px; background: #15181D; }
+:root[data-theme="dark"] .ovc-dots button::after { background: rgba(255, 255, 255, .24); }
+:root[data-theme="dark"] .ovc-dots button.active::after { background: #FFFFFF; }
+.ovc-dots button:focus-visible { outline: 2px solid var(--ovc-green); outline-offset: -2px; border-radius: 8px; }
+
+/* Small phones (iPhone SE, 320pt): tighten a touch so three rows fit. */
+@media (max-width: 340px) {
+  .ovc-card { padding: 16px 16px; }
+  .ovc-row-text strong, .ovc-row b { font-size: 13.5px; }
+  .ovc-legend { font-size: 11px; }
+}
