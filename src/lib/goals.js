@@ -2,6 +2,7 @@ import { historyRows } from "./history";
 import { addMonths, currentMonthKey, monthDistance, monthLabel } from "./dates";
 
 import { money } from "./money";
+import { openingsBetween } from "./newAccounts";
 
 export function goalPct(g) {
   // Backward-compatible fallback for simple/manual goals.
@@ -197,18 +198,39 @@ export function goalValueForSnapshot(goal, snapshot) {
   return Number(account.balance || 0);
 }
 
-export function estimateGoalCompletion(goal, state, currentCalc, totals) {
-  const rows = historyRows(state)
+// A goal's value in each saved month, oldest first. New accounts aren't
+// progress: for an account goal, months before the account first had a
+// balance (the $0 placeholders written when it was added) are left out, and
+// with `forPace` a net worth goal's months leave out new accounts' opening
+// balances, so the pace only counts real change (see lib/newAccounts.js).
+export function goalHistory(goal, state, { forPace = false } = {}) {
+  let rows = historyRows(state)
     .slice()
     .sort((a, b) => a.key.localeCompare(b.key))
-    .map(row => {
-      const snapshot = state.monthSnapshots?.[row.key];
-      return {
-        key: row.key,
-        value: goalValueForSnapshot(goal, snapshot)
-      };
-    })
+    .map(row => ({
+      key: row.key,
+      accounts: row.accounts,
+      value: goalValueForSnapshot(goal, state.monthSnapshots?.[row.key])
+    }))
     .filter(row => row.value !== null && Number.isFinite(row.value));
+
+  const goalType = goal.goalType || inferGoalType(goal, rows.at(-1)?.accounts || state.accounts || []);
+  const tracksNet = goalType === "netWorth" || goalType === "fire";
+  if (!tracksNet) {
+    const firstWithBalance = rows.findIndex(r => Number(r.value) !== 0);
+    if (firstWithBalance > 0) rows = rows.slice(firstWithBalance);
+  } else if (forPace) {
+    let added = 0;
+    rows = rows.map((r, i) => {
+      if (i > 0) added += openingsBetween(state, rows[i - 1].key, r.key, r.accounts).net;
+      return { ...r, value: r.value - added };
+    });
+  }
+  return rows.map(({ key, value }) => ({ key, value }));
+}
+
+export function estimateGoalCompletion(goal, state, currentCalc, totals) {
+  const rows = goalHistory(goal, state, { forPace: true });
 
   if (rows.length < 2) {
     // A goal with no linked account has no history at all, however many

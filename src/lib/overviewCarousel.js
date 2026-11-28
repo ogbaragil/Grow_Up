@@ -3,6 +3,7 @@
 import { historyRows } from "./history";
 import { addMonths } from "./dates";
 import { upcomingTransactionsForDashboard } from "./insights";
+import { openingsBetween } from "./newAccounts";
 
 const monthIndex = (key) => {
   const [y, m] = String(key).split("-").map(Number);
@@ -38,7 +39,8 @@ export function threeMonthChange(state, currentNet) {
     earlier.find(r => r.key >= earliestAllowed) ||
     earlier.at(-1);
   const months = Math.max(1, monthIndex(now.key) - monthIndex(base.key));
-  const change = now.net - base.net;
+  // Accounts added since the base month start at their balance: not growth.
+  const change = now.net - base.net - openingsBetween(state, base.key, now.key).net;
   // A percentage of a tiny or negative base is meaningless (e.g. +900%).
   const pct = base.net >= 1000 ? (change / base.net) * 100 : null;
   return { change, pct, months, fromKey: base.key, toKey: now.key };
@@ -49,7 +51,7 @@ export function monthlyChanges(state, currentNet, count = 6) {
   const series = netWorthSeries(state, currentNet).slice(-(count + 1));
   const out = [];
   for (let i = 1; i < series.length; i++) {
-    out.push({ key: series[i].key, change: series[i].net - series[i - 1].net });
+    out.push({ key: series[i].key, change: series[i].net - series[i - 1].net - openingsBetween(state, series[i - 1].key, series[i].key).net });
   }
   return out;
 }

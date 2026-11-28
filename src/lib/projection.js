@@ -13,6 +13,7 @@ import { getAccountsForSelectedMonth, calculateGoalProgress, estimateGoalComplet
 import { computeTotals, getProfileMonthlyExpenses, getProfileMonthlyIncome, latestDashboardState } from "./insights";
 import { getCurrentAge } from "./user";
 import { currencySign, shortMoney } from "./money";
+import { openingsBetween } from "./newAccounts";
 
 export const INFLATION_RATE = 2.5;
 export const DEFAULT_RETURN = 7;
@@ -117,8 +118,10 @@ export function wealthPlan(state) {
     const nominalMonthly = monthlyRealRate(rate, 0);
     const adds = [], downs = [];
     for (let i = 1; i < history.length; i++) {
-      adds.push(history[i].investable - history[i - 1].investable * (1 + nominalMonthly));
-      downs.push(history[i - 1].debts - history[i].debts);
+      // A newly added account's opening balance isn't saving or new debt.
+      const added = splitAccounts(openingsBetween(latest, history[i - 1].key, history[i].key).accounts);
+      adds.push(history[i].investable - added.investable - history[i - 1].investable * (1 + nominalMonthly));
+      downs.push(history[i - 1].debts - (history[i].debts - added.debts));
     }
     saving = Math.max(0, Math.round(adds.reduce((s, v) => s + v, 0) / adds.length));
     paydown = Math.max(0, downs.reduce((s, v) => s + v, 0) / downs.length);

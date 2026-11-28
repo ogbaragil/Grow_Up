@@ -17,6 +17,7 @@ import { computeTotals, latestDashboardState } from "./insights";
 import { money } from "./money";
 import { addFrequency, normalizeFrequency } from "./transactions";
 import { userInterestRate } from "../state/normalize";
+import { openingsBetween } from "./newAccounts";
 
 // ── Formatting helpers ─────────────────────────────────────────────────────
 const MINUS = "−";
@@ -166,16 +167,22 @@ export function netWorthChange(state, period = 1) {
   const then = accountsFor(state, fromKey, false);
   const match = (a, list) => list.find(b => (a.id && b.id === a.id)) || list.find(b => b.kind === a.kind && (b.name || "").trim().toLowerCase() === (a.name || "").trim().toLowerCase());
 
+  // Accounts added since fromKey start at their opening balance: that isn't
+  // growth (or, for a debt, a loss), so only their change since then counts.
+  const added = openingsBetween(state, fromKey, cur, now);
+  const openingOf = new Map(added.accounts.map(a => [a.id, a]));
+
   const drivers = [];
   const seen = new Set();
   for (const a of now) {
     const b = match(a, then);
     if (b) seen.add(b);
-    const before = Number(b?.balance || 0);
+    const opened = openingOf.get(a.id);
+    const before = opened ? Number(opened.balance || 0) : Number(b?.balance || 0);
     const after = Number(a.balance || 0);
     const raw = after - before;
     const contribution = a.kind === "debt" ? -raw : raw;
-    drivers.push({ id: a.id || a.name, name: a.name, icon: a.icon, kind: a.kind, subtype: a.subtype, before, after, contribution, isNew: !b, group: a.kind === "debt" ? "debt" : assetGroup(a) });
+    drivers.push({ id: a.id || a.name, name: a.name, icon: a.icon, kind: a.kind, subtype: a.subtype, before, after, contribution, isNew: !!opened || !b, addedIn: opened?.firstMonth || null, group: a.kind === "debt" ? "debt" : assetGroup(a) });
   }
   for (const b of then) {
     if (seen.has(b)) continue;
@@ -185,9 +192,10 @@ export function netWorthChange(state, period = 1) {
 
   const fromNet = netOf(then);
   const toNet = netOf(now);
-  const delta = toNet - fromNet;
+  const delta = toNet - fromNet - added.net;
   const moved = drivers.filter(d => Math.round(d.contribution) !== 0).sort((x, y) => Math.abs(y.contribution) - Math.abs(x.contribution));
   const months = Math.max(1, monthsBetween(fromKey, cur));
+  const newThisMonth = added.accounts.filter(a => a.firstMonth === cur);
 
   return {
     available: true,
@@ -200,7 +208,8 @@ export function netWorthChange(state, period = 1) {
     delta,
     pct: fromNet > 0 ? (delta / fromNet) * 100 : null,
     drivers: moved,
-    summary: changeSentence(delta, moved),
+    added: added.accounts.map(a => ({ id: a.id, name: a.name, kind: a.kind, opening: a.balance, month: a.firstMonth })),
+    summary: changeSentence(delta, moved) + newAccountsSentence(newThisMonth),
     sinceLabel: `since ${months >= 12 && fromKey.slice(0, 4) !== cur.slice(0, 4) ? monthLabel(fromKey) : monthName(fromKey)}`,
   };
 }
@@ -213,6 +222,14 @@ function driverPhrase(d) {
   if (d.isNew) return `adding ${d.name}`;
   if (d.removed) return `removing ${d.name}`;
   return d.contribution >= 0 ? `your ${d.name}` : `a lower ${d.name} balance`;
+}
+
+function newAccountsSentence(accounts) {
+  if (!accounts.length) return "";
+  const names = listNames(accounts.map(a => a.name));
+  return accounts.length === 1
+    ? ` ${names} is new this month, so its balance isn't counted as a change.`
+    : ` ${names} are new this month, so their balances aren't counted as a change.`;
 }
 
 function changeSentence(delta, drivers) {
@@ -297,7 +314,10 @@ export function debtPicture(state, accounts) {
   if (pastKey) {
     const past = state.monthSnapshots[pastKey].accounts.filter(a => a.kind === "debt" && !isHomeLoan(a)).reduce((s, a) => s + Number(a.balance || 0), 0);
     const nowTotal = otherRows.reduce((s, r) => s + r.balance, 0);
-    otherChange = { since: pastKey, months: monthsBetween(pastKey, cur), amount: nowTotal - past };
+    // A debt added since then isn't "more owed": leave its opening balance out.
+    const addedDebt = openingsBetween(state, pastKey, cur, accounts).accounts
+      .filter(a => a.kind === "debt" && !isHomeLoan(a)).reduce((s, a) => s + Number(a.balance || 0), 0);
+    otherChange = { since: pastKey, months: monthsBetween(pastKey, cur), amount: nowTotal - past - addedDebt };
   }
 
   const lvr = homeLoanTotal && homeValue ? Math.round((homeLoanTotal / homeValue) * 100) : null;
@@ -520,7 +540,8 @@ function netStreak(state) {
     const b = state.monthSnapshots[keys[i]];
     const na = a.accounts?.length ? netOf(a.accounts) : Number(a.net || 0);
     const nb = keys[i] === state.selectedMonth ? netOf(accountsFor(state, keys[i], true)) : (b.accounts?.length ? netOf(b.accounts) : Number(b.net || 0));
-    if (nb > na) streak += 1; else break;
+    const added = openingsBetween(state, keys[i - 1], keys[i], keys[i] === state.selectedMonth ? accountsFor(state, keys[i], true) : b.accounts).net;
+    if (nb - added > na) streak += 1; else break;
   }
   return streak;
 }

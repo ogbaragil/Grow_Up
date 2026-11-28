@@ -4,6 +4,7 @@ import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "./dates";
 import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalStatus, refineDebtPayoffCalcWithHistory } from "./goals";
 import { currencySign, money } from "./money";
 import { monthlyEquivalent, upcomingTransactions } from "./transactions";
+import { openingsBetween } from "./newAccounts";
 
 export function buildGrowUpInsights(state, totals) {
   const latest = latestDashboardState(state);
@@ -129,8 +130,12 @@ export function computeTotals(state) {
   const debts = accountSource.filter(a => a.kind === "debt").reduce((s,a)=>s+Number(a.balance || 0),0);
 
   // Rule: if a previous month was not entered and saved, previous balances are zero.
-  const prevAssets = prev ? Number(prev.assets || 0) : 0;
-  const prevDebts = prev ? Number(prev.debts || 0) : 0;
+  // An account added this month starts at its balance: it counts in this
+  // month's totals but not in the change, so last month's figures are made
+  // comparable by including its opening balance (see lib/newAccounts.js).
+  const added = prev ? openingsBetween(state, prevKey, state.selectedMonth, accountSource) : { assets:0, debts:0, accounts:[] };
+  const prevAssets = prev ? Number(prev.assets || 0) + added.assets : 0;
+  const prevDebts = prev ? Number(prev.debts || 0) + added.debts : 0;
 
   const income = state.transactions
     .filter(t => t.type === "income" && t.recurring)
@@ -140,7 +145,7 @@ export function computeTotals(state) {
     .filter(t => t.type === "expense" && t.recurring)
     .reduce((s,t)=>s+monthlyEquivalent(t),0);
 
-  return { assets, debts, net: assets-debts, prevAssets, prevDebts, prevNet: prevAssets-prevDebts, income, expenses };
+  return { assets, debts, net: assets-debts, prevAssets, prevDebts, prevNet: prevAssets-prevDebts, newAccounts: added.accounts, income, expenses };
 }
 
 export function sixMonthAnimationStart(state, fallbackValue) {
