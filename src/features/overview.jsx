@@ -327,7 +327,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
       </div>
 
       <section className="minimal-networth-card" onClick={()=>setHistoryMetric("net")}>
-        <p>Net Worth</p>
+        <p>Net worth</p>
         <h2>{money(animatedNetWorth)}</h2>
         {hasPrevMonth ? (
           <span className={dashboardTotals.net - dashboardTotals.prevNet >= 0 ? "nw-mom gain" : "nw-mom loss"}>
@@ -372,6 +372,11 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
             <span>{shortMonthLabel(chartRows[chartRows.length-1]?.key)}</span>
           </div>
         )}
+        {/* Assets and debts live in the hero instead of a separate card below. */}
+        <div className="nw-totals">
+          <button type="button" onClick={(e)=>{ e.stopPropagation(); setHistoryMetric("assets"); }}><small>Assets</small><b>{money(dashboardTotals.assets)}</b></button>
+          <button type="button" onClick={(e)=>{ e.stopPropagation(); setHistoryMetric("debts"); }}><small>Debts</small><b>{money(dashboardTotals.debts)}</b></button>
+        </div>
       </section>
 
       {setupCard}
@@ -437,7 +442,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
               <strong>{hasTrend ? `${animatedMomentum >= 0 ? "+" : ""}${Math.round(animatedMomentum)}%` : "—"}</strong>
             </div>
             {hasTrend ? (
-              <svg viewBox="0 0 300 140" className="minimal-trend-svg" onClick={()=>setHistoryMetric("net")}>
+              <svg viewBox="0 0 300 140" className="minimal-trend-svg" role="img" aria-label={`Net worth over the last ${chartValues.length} months, ${Math.round(animatedMomentum) >= 0 ? "up" : "down"} ${Math.abs(Math.round(animatedMomentum))}% weighted trend`} onClick={()=>setHistoryMetric("net")}>
                 <polyline points={points} />
               </svg>
             ) : (
@@ -533,7 +538,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
           <div className="minimal-top-asset-copy">
             <div className="top-asset-label">
               <span><PieChart size={16} aria-hidden="true" /></span>
-              <b>Top Asset</b>
+              <b>Top asset</b>
             </div>
             <p>{topAsset.name}</p>
             <h2>{money(topAsset.balance)}</h2>
@@ -557,10 +562,6 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
         </section>
       )}
 
-      <section className="minimal-split-card">
-        <button onClick={()=>setHistoryMetric("assets")}><span>Total Assets</span><strong>{money(dashboardTotals.assets)}</strong></button>
-        <button onClick={()=>setHistoryMetric("debts")}><span>Total Debts</span><strong>{money(dashboardTotals.debts)}</strong></button>
-      </section>
 
       <ShareNetWorthCard netWorth={dashboardTotals.net} prevNet={dashboardTotals.prevNet} displayName={displayName} state={state} totals={dashboardTotals} />
     </div>

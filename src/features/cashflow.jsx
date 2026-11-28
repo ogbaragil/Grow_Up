@@ -88,7 +88,7 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
               </div>
             ))}
           </div>
-          <button className="primary full" style={{marginTop:"8px"}} onClick={()=>setEditor({ type:"transaction" })}>Add income or a bill</button>
+          <div style={{textAlign:"center"}}><button className="empty-state-btn" onClick={()=>setEditor({ type:"transaction" })}><Plus size={18}/>Add income or a bill</button></div>
         </Card>
       </div>
     );
@@ -156,7 +156,7 @@ export function TransactionGroup({ title, total, color, txns, setEditor, setStat
       <div className="section-title" style={{cursor:"pointer"}} onClick={() => setOpen(v => !v)}>
         <div>
           <h2>{title}</h2>
-          <p className={color} style={{margin:"2px 0 0",fontSize:"14px"}}>Total Monthly: {money(total)}</p>
+          <p className={color} style={{margin:"2px 0 0",fontSize:"14px"}}>Total monthly: {money(total)}</p>
         </div>
         {open ? <ChevronUp size={20}/> : <ChevronDown size={20}/>}
       </div>

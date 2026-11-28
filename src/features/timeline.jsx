@@ -50,7 +50,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
     const rows = historyRows(state); // newest first — do NOT reverse
     const chartData = rows.slice().reverse().map(r => ({ m: shortMonthLabel(r.key), net: r.net })); // chart needs oldest-first
     return (
-      <TimelineDrawerShell title="Net Worth History" icon="●" tone={item.tone} onClose={onClose}>
+      <TimelineDrawerShell title="Net worth history" icon="●" tone={item.tone} onClose={onClose}>
         {chartData.length >= 2 ? (
           <div style={{height:200,marginBottom:16}}>
             <ResponsiveContainer width="100%" height={200}>
@@ -139,7 +139,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
   }
 
   // ── Wealth Milestone card ───────────────────────────────────────────────
-  if (item.category === "Wealth Milestone") {
+  if (item.category === "Wealth milestone") {
     const netWorth = Number(totals.net || 0);
     const target = Number(item.target) || 0;
     const remaining = target ? Math.max(0, target - netWorth) : 0;
@@ -209,7 +209,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
     });
 
     return (
-      <TimelineDrawerShell title="Debt Free Breakdown" icon="⚡" tone={item.tone} onClose={onClose}>
+      <TimelineDrawerShell title="Debt-free breakdown" icon="⚡" tone={item.tone} onClose={onClose}>
         {debtRows.length ? debtRows.map(a => (
           <div key={a.id} className="tl-debt-row">
             <div className="tl-debt-row-head">

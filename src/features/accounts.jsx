@@ -318,8 +318,8 @@ export function AssetsDebts({ state, setState, totals, setEditor, setMenuOpen, s
 
       {assetMenuOpen && (
         <div className="asset-fab-menu">
-          <button onClick={()=>openAddAccount("asset")}><span className="menu-icon green">+</span><b>Add Asset</b></button>
-          <button onClick={()=>openAddAccount("debt")}><span className="menu-icon red">+</span><b>Add Debt</b></button>
+          <button onClick={()=>openAddAccount("asset")}><span className="menu-icon green">+</span><b>Add asset</b></button>
+          <button onClick={()=>openAddAccount("debt")}><span className="menu-icon red">+</span><b>Add debt</b></button>
           <button onClick={toggleBalanceEdit}><span className="menu-icon gray"><Pencil size={17} aria-hidden="true" /></span><b>{editingBalances ? "Done Editing" : "Edit Balances"}</b></button>
           <button onClick={openLogHistory}><span className="menu-icon gray"><CalendarDays size={17} aria-hidden="true" /></span><b>Log past month</b></button>
         </div>
@@ -431,13 +431,16 @@ export function DonutCard({ title, kind, accounts }) {
       {data.length ? (
         <div className="donut-layout">
           <div className="donut-wrap">
+            {/* The legend beside it carries the same numbers for screen readers. */}
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={170}>
               <PieChart>
-                <Pie data={data} dataKey="value" innerRadius={48} outerRadius={78} paddingAngle={0}>
+                <Pie data={data} dataKey="value" innerRadius={48} outerRadius={78} paddingAngle={0} rootTabIndex={-1}>
                   {data.map((d,i)=><Cell key={d.name} fill={d.color}/>)}
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
+            </div>
             <div className="donut-center" role="img" aria-label={`Total ${kind==="debt" ? "-" : ""}${money(total)}`}><b className={kind==="debt"?"danger":""} aria-hidden="true">{kind==="debt" ? "-" : ""}{shortMoney(total)}</b><span aria-hidden="true">total</span></div>
           </div>
           <div className="donut-legend">

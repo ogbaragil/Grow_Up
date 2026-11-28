@@ -105,7 +105,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
 
       {debtGoals.length >= 2 && (
         <Card>
-          <h2>Debt Payoff Strategy</h2>
+          <h2>Debt payoff strategy</h2>
           <div className="dashboard-style-toggle" style={{marginTop:"12px"}}>
             <button type="button" className={debtStrategy === "avalanche" ? "active" : ""} onClick={() => setDebtStrategy("avalanche")}>Avalanche</button>
             <button type="button" className={debtStrategy === "snowball" ? "active" : ""} onClick={() => setDebtStrategy("snowball")}>Snowball</button>
@@ -119,7 +119,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
       )}
 
       <section className="goals-section active-goals-section">
-        <div className="goals-section-label"><span></span><strong>Active Goals</strong></div>
+        <div className="goals-section-label"><span></span><strong>Active goals</strong></div>
         {sortedActiveGoals.length ? sortedActiveGoals.map((g, index) => (
           <GoalCard
             key={g.id}
@@ -151,7 +151,7 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
       <section className="archived-goals-wrap">
         <button className="archived-goals-toggle" type="button" aria-expanded={showArchivedGoals} onClick={() => setShowArchivedGoals(v => !v)}>
           <div>
-            <strong>Archived Goals</strong>
+            <strong>Archived goals</strong>
             <span>{archivedGoals.length ? `${archivedGoals.length} completed & retired goal${archivedGoals.length === 1 ? "" : "s"}` : "No archived goals yet"}</span>
           </div>
           <b aria-hidden="true">{showArchivedGoals ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}</b>

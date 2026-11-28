@@ -29,7 +29,7 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
   const rows = historyRows(state);
   const [selectedAccountId, setSelectedAccountId] = useState(null);
   const current = state.monthSnapshots?.[state.selectedMonth] || { assets:totals.assets, debts:totals.debts, net:totals.net, accounts:state.accounts };
-  const titleMap = { net:"Net Worth", assets:"Total Assets", debts:"Total Debts" };
+  const titleMap = { net:"Net worth", assets:"Total assets", debts:"Total debts" };
   const currentNote = state.monthSnapshots?.[state.selectedMonth]?.note;
 
   // Build unique accounts list across all snapshots
@@ -77,7 +77,7 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
       <DonutCard title="What I owe" kind="debt" accounts={(current.accounts || []).filter(a=>a.kind==="debt")} />
 
       <Card>
-        <h2>Account History</h2>
+        <h2>Account history</h2>
         {selectedAccount ? (
           <>
             <button className="account-history-back" onClick={() => setSelectedAccountId(null)}>← All accounts</button>

@@ -372,7 +372,7 @@ export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, s
       {!readOnly && (
         <section className="cx-whatif" aria-label="What-if scenarios">
           <div className="cx-section-head">
-            <h2>What if…</h2>
+            <h2>What-if</h2>
             {active && <button type="button" className="cx-link" onClick={() => setScenarioKey(null)}>Back to your plan</button>}
           </div>
           <div className="cx-chips">
