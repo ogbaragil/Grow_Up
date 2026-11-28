@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, Archive, ChevronDown, ChevronUp, ChevronRight, X, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { Card, EmptyState, GoalRing, ScreenTitle } from "../components/ui";
-import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalColorForType, goalIconForType, goalStatus, goalTypeLabel, goalValueForSnapshot, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
+import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, goalStatus, goalTypeLabel, goalValueForSnapshot, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { computeTotals } from "../lib/insights";
 import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
@@ -149,12 +149,12 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
       )}
 
       <section className="archived-goals-wrap">
-        <button className="archived-goals-toggle" type="button" onClick={() => setShowArchivedGoals(v => !v)}>
+        <button className="archived-goals-toggle" type="button" aria-expanded={showArchivedGoals} onClick={() => setShowArchivedGoals(v => !v)}>
           <div>
             <strong>Archived Goals</strong>
             <span>{archivedGoals.length ? `${archivedGoals.length} completed & retired goal${archivedGoals.length === 1 ? "" : "s"}` : "No archived goals yet"}</span>
           </div>
-          <b>{showArchivedGoals ? "−" : "+"}</b>
+          <b aria-hidden="true">{showArchivedGoals ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}</b>
         </button>
 
         {showArchivedGoals && (
@@ -163,16 +163,9 @@ export function Goals({ state, setState, setEditor, setMenuOpen, setCompoundOpen
               let calc = calculateGoalProgress(g, totals, accountsForMonth);
               calc = refineDebtPayoffCalcWithHistory(g, state, calc);
               const pct = Math.round(calc.progress || 0);
-              const colorMap = {
-                green:  "linear-gradient(135deg,#1a7a40 0%,#236b4a 100%)",
-                red:    "linear-gradient(135deg,#b91c1c 0%,#9f1239 100%)",
-                purple: "linear-gradient(135deg,#6d28d9 0%,#4c1d95 100%)",
-                blue:   "linear-gradient(135deg,#1d4ed8 0%,#1e3a8a 100%)",
-                gold:   "linear-gradient(135deg,#b45309 0%,#92400e 100%)",
-              };
-              const bg = colorMap[g.color || goalColorForType(g.goalType)] || colorMap.green;
+              const accent = goalAccent(g);
               return (
-                <article key={g.id} className="goal-card-v2 archived-v2" style={{background: bg, opacity: 0.7, filter: "saturate(0.5)"}}>
+                <article key={g.id} className="goal-card-v2 archived-v2" style={{ "--goal-accent": accent }}>
                   <div className="goal-v2-top" style={{cursor:"default", paddingBottom:12}}>
                     <div className="goal-v2-icon-wrap">
                       <span className="goal-v2-emoji"><AppIcon icon={g.icon || goalIconForType(g.goalType)} /></span>
@@ -257,25 +250,18 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
     }).join(" ");
   })() : null;
 
-  const colorMap = {
-    green:  { bg: "linear-gradient(135deg,#1a7a40 0%,#236b4a 100%)", border: "rgba(255,255,255,.12)" },
-    red:    { bg: "linear-gradient(135deg,#b91c1c 0%,#9f1239 100%)", border: "rgba(255,255,255,.12)" },
-    purple: { bg: "linear-gradient(135deg,#6d28d9 0%,#4c1d95 100%)", border: "rgba(255,255,255,.12)" },
-    blue:   { bg: "linear-gradient(135deg,#1d4ed8 0%,#1e3a8a 100%)", border: "rgba(255,255,255,.12)" },
-    gold:   { bg: "linear-gradient(135deg,#b45309 0%,#92400e 100%)", border: "rgba(255,255,255,.12)" },
-  };
-  const theme = colorMap[g.color || goalColorForType(g.goalType)] || colorMap.green;
+  const accent = goalAccent(g);
 
   return (
     <div
       className={`goal-card-v2 ${g.open ? "open" : ""} ${isNearlyDone ? "nearly-done" : ""} ${isComplete ? "complete" : ""}`}
-      style={{ background: theme.bg, borderColor: theme.border }}
+      style={{ "--goal-accent": accent }}
     >
       {/* Closed header — always visible */}
       <div className="goal-v2-top" onClick={() => !reorderMode && toggle(g.id)}>
         <div className="goal-v2-icon-wrap">
           <span className="goal-v2-emoji"><AppIcon icon={g.icon || goalIconForType(g.goalType)} /></span>
-          {!reorderMode && <GoalRing pct={pct} size={64}/>}
+          {!reorderMode && <GoalRing pct={pct} size={64} color={accent}/>}
         </div>
 
         <div className="goal-v2-main">
@@ -348,7 +334,7 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
           {sparkPoints && (
             <div className="goal-v2-spark">
               <svg viewBox="0 0 200 32" style={{width:"100%",height:32,display:"block"}}>
-                <polyline points={sparkPoints} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <polyline points={sparkPoints} fill="none" stroke={accent} strokeOpacity=".8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
               <span>Progress over time</span>
             </div>

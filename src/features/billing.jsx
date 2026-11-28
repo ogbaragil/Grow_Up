@@ -141,8 +141,11 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
           <button className="upgrade-cta" onClick={() => handleUpgrade(false)} disabled={loading}>
             {loading ? "Opening checkout…" : "Start 14-day free trial"}
           </button>
-          <button className="upgrade-cta-secondary" onClick={() => handleUpgrade(true)} disabled={loading}>
-            {plan === "annual" ? `Subscribe now — A$${annual}/yr` : `Subscribe now — A$${monthly}/mo`}
+          <p className="upgrade-cta-then">
+            Then {plan === "annual" ? `A$${annual} a year` : `A$${monthly} a month`}. Cancel before the trial ends and you pay nothing.
+          </p>
+          <button className="upgrade-cta-secondary upgrade-cta-link" onClick={() => handleUpgrade(true)} disabled={loading}>
+            Skip the trial and subscribe now
           </button>
           {isNativeIOS() && (
             <button
@@ -171,9 +174,6 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
             </button>
           )}
         </div>
-        <p className="upgrade-fine">
-          Trial: no card required · 14 days free · cancel anytime
-        </p>
         <p className="upgrade-fine">
           Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your device's subscription settings.
         </p>

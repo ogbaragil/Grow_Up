@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, Sparkles, ArrowDown, ArrowUp } from "lucide-react";
-import { ResponsiveContainer, Tooltip, PieChart, Pie, Cell } from "recharts";
+import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, ArrowDown, ArrowUp } from "lucide-react";
 import { Card, ScreenTitle } from "../components/ui";
 import { formatDate, relativeDate } from "../lib/dates";
 import { money, signedMoney } from "../lib/money";
@@ -14,12 +13,9 @@ export const ENVELOPE_COLORS = [
 ];
 
 export function SpendingEnvelopeCard({ recurringExpenses, totalExpenses, totalIncome }) {
-  const [activeIndex, setActiveIndex] = useState(null);
-  const [showSurplus, setShowSurplus] = useState(true);
-
   const surplus = Math.max(0, totalIncome - totalExpenses);
 
-  // Build envelope rows sorted by amount desc
+  // Ranked list, biggest first. Surplus isn't spending, so it isn't a row.
   const envelopes = recurringExpenses
     .map(t => ({ name: t.name, icon: t.icon || "💳", amount: monthlyEquivalent(t) }))
     .filter(e => e.amount > 0)
@@ -28,87 +24,33 @@ export function SpendingEnvelopeCard({ recurringExpenses, totalExpenses, totalIn
   if (envelopes.length < 1) return null;
 
   const total = envelopes.reduce((s, e) => s + e.amount, 0);
-
-  const pieData = [
-    ...envelopes.map((e, i) => ({
-      name: e.name,
-      value: e.amount,
-      color: ENVELOPE_COLORS[i % ENVELOPE_COLORS.length],
-      icon: e.icon
-    })),
-    ...(showSurplus && surplus > 0 ? [{ name: "Surplus", value: surplus, color: "var(--green)", icon: "✨" }] : [])
-  ];
-
-  const onPieClick = (_, index) => setActiveIndex(activeIndex === index ? null : index);
+  const top = envelopes[0].amount || 1;
 
   return (
-    <Card>
-      <div className="envelope-header">
-        <div>
-          <h2>Spending by Envelope</h2>
-          <p className="muted" style={{fontSize:13,margin:"2px 0 0"}}>Total monthly expenses: <strong>{money(total)}</strong></p>
-        </div>
-        <button
-          className={`envelope-surplus-toggle ${showSurplus ? "active" : ""}`}
-          onClick={() => setShowSurplus(v => !v)}
-          title={showSurplus ? "Hide surplus" : "Show surplus"}
-        >
-          {showSurplus ? <><Sparkles size={13} aria-hidden="true" /> With surplus</> : "Expenses only"}
-        </button>
+    <Card className="cf-spend-card">
+      <div className="cf-spend-head">
+        <h2>Where your money goes</h2>
+        <p>{money(total)} a month across {envelopes.length} {envelopes.length === 1 ? "bill" : "bills"}</p>
       </div>
-
-      <div className="envelope-chart-wrap">
-        <ResponsiveContainer width="100%" height={220}>
-          <PieChart>
-            <Pie
-              data={pieData}
-              dataKey="value"
-              innerRadius={0}
-              outerRadius={90}
-              paddingAngle={1.5}
-              startAngle={90}
-              endAngle={-270}
-              onClick={onPieClick}
-            >
-              {pieData.map((entry, i) => (
-                <Cell
-                  key={entry.name}
-                  fill={entry.color}
-                  opacity={activeIndex === null || activeIndex === i ? 1 : 0.35}
-                  stroke={activeIndex === i ? "#fff" : "transparent"}
-                  strokeWidth={activeIndex === i ? 3 : 0}
-                  style={{cursor:"pointer", transition:"opacity .2s"}}
-                />
-              ))}
-            </Pie>
-            <Tooltip
-              formatter={(value, name) => [money(value), name]}
-              contentStyle={{borderRadius:12, border:"1px solid var(--line)", background:"var(--card)", color:"var(--text)", fontSize:13}}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div className="envelope-legend">
-        {pieData.map((entry, i) => {
-          const pct = Math.round((entry.value / (total + (showSurplus ? surplus : 0))) * 100);
-          const isActive = activeIndex === i;
+      <ol className="cf-spend-list">
+        {envelopes.map((e, i) => {
+          const pct = Math.round((e.amount / total) * 100);
           return (
-            <div
-              key={entry.name}
-              className={`envelope-legend-row ${isActive ? "active" : ""}`}
-              onClick={() => setActiveIndex(activeIndex === i ? null : i)}
-            >
-              <div className="envelope-legend-left">
-                <span className="envelope-dot" style={{background: entry.color}}/>
-                <span className="envelope-name"><span className="envelope-icon"><AppIcon icon={entry.icon} fallback="💳" /></span>{entry.name}</span>
+            <li key={`${e.name}-${i}`} className="cf-spend-row">
+              <span className="cf-spend-icon"><AppIcon icon={e.icon} fallback="💳" /></span>
+              <div className="cf-spend-main">
+                <div className="cf-spend-line">
+                  <strong>{e.name}</strong>
+                  <b>{money(e.amount)}</b>
+                </div>
+                <div className="cf-spend-bar" aria-hidden="true"><i style={{ width: `${Math.max(3, (e.amount / top) * 100)}%` }} /></div>
+                <small>{pct}% of spending</small>
               </div>
-              <span className="envelope-pct">{pct}%</span>
-              <span className="envelope-amount">{money(entry.value)}</span>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
+      {surplus > 0 && <p className="cf-spend-foot">{money(surplus)} a month is left over after these.</p>}
     </Card>
   );
 }
@@ -156,40 +98,26 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
     <div className="screen">
       <ScreenTitle title="Cash Flow" sub="See what's coming in and what's going out." setMenuOpen={setMenuOpen} />
 
-      {(income > 0 || expenses > 0) && (
-        <Card>
-          <div className="cf-income-header">
-            <span className="cf-income-label">Monthly income</span>
-            <strong className="cf-income-value">{money(income)}</strong>
-          </div>
-          <div className="donut-layout">
-            <div className="donut-wrap">
-              <ResponsiveContainer width="100%" height={170}>
-                <PieChart>
-                  <Pie data={[
-                    expenses > 0 && { name:"Expenses", value:expenses, color:"#E05C2E" },
-                    (income - expenses) > 0 && { name:"Surplus", value:income - expenses, color:"#3B82F6" },
-                  ].filter(Boolean)} dataKey="value" innerRadius={48} outerRadius={78} paddingAngle={2}>
-                    {[
-                      expenses > 0 && { color:"#E05C2E" },
-                      (income - expenses) > 0 && { color:"#3B82F6" },
-                    ].filter(Boolean).map((d, i) => <Cell key={i} fill={d.color} />)}
-                  </Pie>
-                  <Tooltip formatter={(v) => money(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="donut-center">
-                <b>{money(income)}</b>
-                <span>income</span>
-              </div>
+      {(income > 0 || expenses > 0) && (() => {
+        const left = income - expenses;
+        const spentPct = income > 0 ? Math.min(100, Math.round((expenses / income) * 100)) : 100;
+        return (
+          <Card className="cf-summary">
+            <div className="cf-income-header">
+              <span className="cf-income-label">Monthly income</span>
+              <strong className="cf-income-value">{money(income)}</strong>
             </div>
-            <div className="donut-legend">
-              <div><i style={{background:"#E05C2E"}}></i><span>Expenses</span><b className="danger">-{money(expenses)}</b></div>
-              <div><i style={{background:"#3B82F6"}}></i><span>Surplus</span><b style={{color:"#1D4ED8"}}>{signedMoney(income - expenses)}</b></div>
+            <div className="cf-split-bar" role="img" aria-label={`${spentPct}% of income goes to expenses`}>
+              <i className="spent" style={{ width: `${spentPct}%` }} />
+              {left > 0 && <i className="left" style={{ width: `${100 - spentPct}%` }} />}
             </div>
-          </div>
-        </Card>
-      )}
+            <div className="cf-split-legend">
+              <div><span><i className="spent" />Expenses · {spentPct}%</span><b>-{money(expenses)}</b></div>
+              <div><span><i className="left" />{left >= 0 ? "Left over" : "Shortfall"}{income > 0 && left > 0 ? ` · ${100 - spentPct}%` : ""}</span><b className={left >= 0 ? "success" : "danger"}>{signedMoney(left)}</b></div>
+            </div>
+          </Card>
+        );
+      })()}
 
       <Card>
         <div className="lookahead-pills">
@@ -201,12 +129,12 @@ export function CashFlow({ state, setState, totals, setEditor, setMenuOpen }) {
             >{d} days</button>
           ))}
         </div>
-        <div className="section-title"><h2>Next {lookAhead} Days <ChevronDown size={20}/></h2><b>{next.length} upcoming</b></div>
+        <div className="section-title"><h2>Next {lookAhead} days</h2><b>{next.length} upcoming</b></div>
         {next.length ? next.map(t => <TransactionRow key={t.id + (t.occurrenceDate||"")} t={t} setEditor={setEditor}/>) : <p className="muted">Nothing due in this window.</p>}
       </Card>
 
-      <TransactionGroup title={`Recurring Income (${recurringIncome.length})`} total={totals.income} color="success" txns={recurringIncome} setEditor={setEditor} setState={setState}/>
-      <TransactionGroup title={`Recurring Expenses (${recurringExpenses.length})`} total={totals.expenses} color="danger" txns={recurringExpenses} setEditor={setEditor} setState={setState}/>
+      <TransactionGroup title={`Recurring income (${recurringIncome.length})`} total={totals.income} color="success" txns={recurringIncome} setEditor={setEditor} setState={setState}/>
+      <TransactionGroup title={`Recurring expenses (${recurringExpenses.length})`} total={totals.expenses} color="danger" txns={recurringExpenses} setEditor={setEditor} setState={setState}/>
 
       {recurringExpenses.length >= 1 && (
         <SpendingEnvelopeCard
@@ -241,6 +169,17 @@ export function TransactionGroup({ title, total, color, txns, setEditor, setStat
   );
 }
 
+// "Today", "Tomorrow", "In 3 days" for the coming week; a short date after that.
+function shortWhen(iso) {
+  const rel = relativeDate(iso);
+  if (rel === "today" || rel === "tomorrow") return rel[0].toUpperCase() + rel.slice(1);
+  const m = /^in (\d+) days$/.exec(rel);
+  if (m && Number(m[1]) <= 6) return `In ${m[1]} days`;
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("en-AU", sameYear ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function TransactionRow({ t, setEditor, setState, controls=false }) {
   const del = () => {
     if (setState) setState(s => ({ ...s, transactions: s.transactions.filter(x => x.id !== t.id) }));
@@ -250,7 +189,7 @@ export function TransactionRow({ t, setEditor, setState, controls=false }) {
       <div className={`round-icon ${t.type === "income" ? "asset" : "debt"}`}><AppIcon icon={t.icon} fallback={t.type==="income" ? "💵" : "💳"} /></div>
       <div className="row-main">
         <strong>{t.name}</strong>
-        <span>{t.dateUnknown ? "Date not set" : `${formatDate(t.occurrenceDate || t.date)} · ${relativeDate(t.occurrenceDate || t.date)}`} · {frequencyLabel(t.frequency || (t.recurring ? "monthly" : "oneOff"))}{t.endsOn ? ` · ends ${formatDate(t.endsOn)}` : ""}</span>
+        <span>{t.dateUnknown ? "Date not set" : shortWhen(t.occurrenceDate || t.date)} · {frequencyLabel(t.frequency || (t.recurring ? "monthly" : "oneOff"))}{t.endsOn ? ` · ends ${formatDate(t.endsOn)}` : ""}</span>
       </div>
       <strong className={t.type === "income" ? "success" : "danger"}>{t.type === "income" ? "+" : "-"}{money(t.amount)}</strong>
       {controls && (

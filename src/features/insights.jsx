@@ -3,13 +3,16 @@ import { ArrowLeft } from "lucide-react";
 import { buildGrowUpInsights } from "../lib/insights";
 import { AppIcon } from "../components/AppIcon";
 
-export function InsightsStrip({ state, totals, openInsights, isPro = true }) {
-  const insights = useMemo(() => buildGrowUpInsights(state, totals), [state, totals]);
+export function InsightsStrip({ state, totals, openInsights, isPro = true, exclude = [] }) {
+  const all = useMemo(() => buildGrowUpInsights(state, totals), [state, totals]);
+  // Leave out signals the surrounding screen already shows (e.g. the hero's
+  // month-on-month change), so the same number never appears twice.
+  const insights = all.filter(i => !exclude.includes(i.key));
 
   if (!insights.length) return null;
 
   return (
-    <section className="growup-insights-strip scrollable-insights-strip" aria-label="Grow UP Insights">
+    <section className="growup-insights-strip scrollable-insights-strip" aria-label="Insights">
       <div className="insights-strip-scroll" tabIndex={0} aria-label="Insights, scroll sideways">
         {insights.map((item, index) => (
           <article
@@ -19,7 +22,7 @@ export function InsightsStrip({ state, totals, openInsights, isPro = true }) {
           >
             <div className="insights-strip-head">
               <div>
-                <p>{index === 0 ? "Grow UP Insights" : item.label}{index === 0 && !isPro && <span className="pro-tag">PRO</span>}</p>
+                <p>{index === 0 ? "Insights" : item.label}{index === 0 && !isPro && <span className="pro-tag">PRO</span>}</p>
                 <h2>{item.title}</h2>
               </div>
               <span><AppIcon icon={item.icon} /></span>
@@ -57,7 +60,7 @@ export function InsightsPage({ state, totals, setMenuOpen, setInsightsOpen }) {
       </section>
 
       <div className="insight-grid">
-        {insights.map((item, index) => (
+        {insights.slice(1).map((item, index) => (
           <article className={`insight-card ${item.tone}`} key={`${item.title}-${index}`}>
             <div className="insight-icon"><AppIcon icon={item.icon} /></div>
             <div>

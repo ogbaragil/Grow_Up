@@ -10,10 +10,12 @@ import { buildWealthTimelineItems, computeTotals, getProfileMonthlyExpenses, lat
 import { money, signedMoney } from "../lib/money";
 import { AppIcon } from "../components/AppIcon";
 
-export function WealthTimelineBriefCard({ state, openTimeline, isPro = true }) {
+export function WealthTimelineBriefCard({ state, openTimeline, isPro = true, skipTitle = null }) {
   const items = useMemo(() => buildWealthTimelineItems(state, "balanced"), [state]);
   const summary = useMemo(() => timelineScenarioSummary(state, "balanced"), [state]);
-  const next = summary.next;
+  // When the goal card below already shows the next stop, point at the one after it.
+  const upcoming = items.filter(r => r.category !== "Today");
+  const next = (skipTitle && summary.next?.title === skipTitle ? upcoming.find(r => r.title !== skipTitle) : null) || summary.next;
 
   return (
     <section className="wealth-timeline-brief-card" onClick={openTimeline}>

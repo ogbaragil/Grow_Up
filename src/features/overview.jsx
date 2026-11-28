@@ -8,7 +8,7 @@ import { CompactTxn } from "./cashflow";
 import { InsightsStrip } from "./insights";
 import { WealthTimelineBriefCard } from "./timeline";
 import { addMonths, monthLabel, shortMonthLabel } from "../lib/dates";
-import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalColorForType, goalIconForType, refineDebtPayoffCalcWithHistory } from "../lib/goals";
+import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { computeTotals, latestDashboardState, selectSmartDashboardGoal, sixMonthAnimationStart, upcomingTransactionsForDashboard, weightedThreeMonthMomentum } from "../lib/insights";
 import { money, signedMoney } from "../lib/money";
 import { upcomingTransactions } from "../lib/transactions";
@@ -267,7 +267,9 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
   const animatedMomentum = useAnimatedNumber(momentumScore, 0, 1100);
 
   const upcomingMiniTxns = upcomingTransactionsForDashboard(dashboardState, 4);
-  const dashboardCarousel = useAutoCarousel(3, 5600, 5200);
+  // Momentum only joins the carousel once there's a trend to show.
+  const carouselCount = hasTrend ? 3 : 2;
+  const dashboardCarousel = useAutoCarousel(carouselCount, 5600, 5200);
   const chartRows = historyRows(dashboardState).slice().reverse().slice(-6);
   const chartValues = chartRows.map(r => Number(r.net || 0));
   const min = Math.min(...chartValues, dashboardTotals.net);
@@ -374,28 +376,21 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
 
       {setupCard}
 
-      <InsightsStrip state={dashboardState} totals={dashboardTotals} openInsights={()=>setInsightsOpen?.(true)} isPro={isPro || isDemo} />
+      <InsightsStrip state={dashboardState} totals={dashboardTotals} openInsights={()=>setInsightsOpen?.(true)} isPro={isPro || isDemo} exclude={["net", "cashflow", ...(topAsset ? ["concentration"] : []), ...(primaryGoal ? ["goal"] : [])]} />
 
-      <WealthTimelineBriefCard state={dashboardState} openTimeline={()=>setTimelineOpen?.(true)} isPro={isPro || isDemo} />
+      <WealthTimelineBriefCard state={dashboardState} openTimeline={()=>setTimelineOpen?.(true)} isPro={isPro || isDemo} skipTitle={primaryGoal?.name || null} />
 
       {primaryGoal && goalCalc && (() => {
-        const colorMap = {
-          green:  "linear-gradient(135deg,#1a7a40 0%,#236b4a 100%)",
-          red:    "linear-gradient(135deg,#b91c1c 0%,#9f1239 100%)",
-          purple: "linear-gradient(135deg,#6d28d9 0%,#4c1d95 100%)",
-          blue:   "linear-gradient(135deg,#1d4ed8 0%,#1e3a8a 100%)",
-          gold:   "linear-gradient(135deg,#b45309 0%,#92400e 100%)",
-        };
-        const bg = colorMap[primaryGoal.color || goalColorForType(primaryGoal.goalType)] || colorMap.green;
+        const accent = goalAccent(primaryGoal);
         const pct = Math.min(100, Math.max(0, goalCalc.progress));
         const r = 28; const circ = 2 * Math.PI * r;
         return (
-          <section className="overview-goal-card-v2" style={{background: bg}} onClick={()=>setTab("goals")}>
+          <div className="overview-goal-card-v2" style={{ "--goal-accent": accent }} role="button" tabIndex={0} aria-label={`${smartGoal?.modeLabel || "Your goal"}: ${primaryGoal.name}, ${Math.round(pct)}%. Open Goals`} onClick={()=>setTab("goals")} onKeyDown={(e)=>{ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTab("goals"); } }}>
             <div className="overview-goal-row">
               <div className="overview-goal-ring-wrap">
                 <svg width={64} height={64} viewBox="0 0 64 64">
                   <circle cx={32} cy={32} r={r} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth={5}/>
-                  <circle cx={32} cy={32} r={r} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={5}
+                  <circle cx={32} cy={32} r={r} fill="none" stroke={accent} strokeWidth={5}
                     strokeDasharray={`${circ * pct/100} ${circ}`} strokeLinecap="round"
                     transform="rotate(-90 32 32)" style={{transition:"stroke-dasharray .5s"}}/>
                 </svg>
@@ -418,7 +413,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
             {goalForecast?.detail && goalForecast.kind !== "neutral" && (
               <p className="overview-goal-detail">{goalForecast.detail}</p>
             )}
-          </section>
+          </div>
         );
       })()}
 
@@ -431,7 +426,8 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
           onWheel={dashboardCarousel.pauseThenResume}
           onScroll={dashboardCarousel.pauseThenResume}
         >
-          {/* Card 1 — Momentum */}
+          {/* Card 1 — Momentum (once there are two months of balances) */}
+          {hasTrend && (
           <article className="minimal-chart-card feature-slide dark-momentum-card">
             <div className="minimal-row">
               <div>
@@ -451,13 +447,14 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
               {!hasTrend ? "Needs two months of balances" : animatedMomentum >= 10 ? "Strong positive trend" : animatedMomentum >= 0 ? "Positive trend" : "Negative trend — review your goals"}
             </span>
           </article>
+          )}
 
           {/* Card 2 — Upcoming Transactions */}
           <article className="minimal-upcoming-card feature-slide">
             <div className="upcoming-card-head">
               <div>
-                <p>Coming up</p>
-                <h2>Cash flow</h2>
+                <p>Next 7 days</p>
+                <h2>Coming up</h2>
               </div>
               <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
             </div>
@@ -485,8 +482,8 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
           <article className="minimal-cash-snapshot-card feature-slide">
             <div className="upcoming-card-head">
               <div>
-                <p>This month</p>
-                <h2>Cash Flow</h2>
+                <p>Cash flow</p>
+                <h2>This month</h2>
               </div>
               <button type="button" className="carousel-nav-btn" onClick={()=>setTab("cash")} aria-label="Open Cash Flow"><ArrowRight size={18} aria-hidden="true" /></button>
             </div>
@@ -516,7 +513,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
         </div>
 
         <div className="feature-dots">
-          {[0,1,2].map(i => (
+          {Array.from({ length: carouselCount }, (_, i) => i).map(i => (
             <button
               key={i}
               type="button"
