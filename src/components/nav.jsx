@@ -52,7 +52,7 @@ export function MenuSheet({ state, setMenuOpen, setTab, update, saveSnapshot, re
 
   const tools = [
     { key: "history",  title: "History",         sub: "Month by month",      Icon: History,    tone: "green",  pro: false, open: () => setHistoryMetric?.("net") },
-    { key: "insights", title: "Insights",        sub: "What's driving it",   Icon: Lightbulb,  tone: "gold",   pro: true,  open: () => setInsightsOpen(true) },
+    { key: "insights", title: "Insights",        sub: "What changed and why",   Icon: Lightbulb,  tone: "gold",   pro: true,  open: () => setInsightsOpen(true) },
     { key: "timeline", title: "Wealth Timeline", sub: "Where you're headed", Icon: TrendingUp, tone: "blue",   pro: true,  open: () => setTimelineOpen(true) },
     { key: "compound", title: "Compound Wealth", sub: "Try scenarios",       Icon: Calculator, tone: "purple", pro: true,  open: () => setCompoundOpen(true) },
   ];
