@@ -66,7 +66,7 @@ export function App() {
   // A target handed over from the Wealth Timeline ("See $250K in Compound").
   const [compoundTarget, setCompoundTarget] = useState(null);
   const setCompoundOpen = (v) => { if (!v) setCompoundTarget(null); setCompoundOpenRaw(v); };
-  const openCompoundFor = (target) => { setCompoundTarget(Number(target) || null); setCompoundOpenRaw(true); };
+  const openCompoundFor = (target) => { setCompoundTarget(target && typeof target === "object" ? target : Number(target) || null); setCompoundOpenRaw(true); };
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [session, setSession] = useState(null);
@@ -516,7 +516,7 @@ export function App() {
         {timelineOpen && isPro ? (
           <WealthTimelinePage state={activeState} setState={setState} setMenuOpen={setMenuOpen} setTimelineOpen={setTimelineOpen} setCompoundOpen={setCompoundOpen} openCompoundFor={openCompoundFor} setEditor={demoMode ? null : setEditor} setTab={setTab} />
         ) : timelineOpen && !isPro ? (
-          <>{setTimelineOpen(false)}{showUpgrade("timeline")}</>
+          <WealthTimelinePage state={activeState} setTimelineOpen={setTimelineOpen} readOnly showUpgrade={showUpgrade} />
         ) : insightsOpen && isPro ? (
           <InsightsPage state={activeState} totals={totals} setMenuOpen={setMenuOpen} setInsightsOpen={setInsightsOpen} />
         ) : insightsOpen && !isPro ? (
