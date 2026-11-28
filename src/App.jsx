@@ -77,6 +77,9 @@ export function App() {
   const [cloudCheck, setCloudCheck] = useState("idle"); // idle | checking | done
   const stateRef = useRef(null);
   const backupTimerRef = useRef(null);
+  // Set when Accounts autosaves balances: back them up within seconds rather
+  // than the usual 45s, as the old ✓ save did straight away.
+  const backupSoonRef = useRef(false);
   const lastBackedUpJsonRef = useRef(null);
   const lastCloudRichnessRef = useRef(null);
   const downgradeApprovedRef = useRef(false);
@@ -361,6 +364,7 @@ export function App() {
   // edits that previously only ever lived in localStorage.
   const runAutoBackup = async () => {
     const current = stateRef.current;
+    backupSoonRef.current = false;
     if (!current || demoMode || !session?.user?.id || !supabase) return;
     if (!current.profileComplete) return;
     // A reset is reloading the page: don't upload (or write state back to
@@ -379,7 +383,7 @@ export function App() {
     if (json === lastBackedUpJsonRef.current) return;
 
     clearTimeout(backupTimerRef.current);
-    backupTimerRef.current = setTimeout(runAutoBackup, 45000);
+    backupTimerRef.current = setTimeout(runAutoBackup, backupSoonRef.current ? 5000 : 45000);
     return () => clearTimeout(backupTimerRef.current);
   }, [state, session?.user?.id, demoMode, cloudCheck]);
 
@@ -460,7 +464,9 @@ export function App() {
     notify("Latest saved data restored.", "success");
   };
 
-  const common = { state: activeState, setState: activeSetState, totals, setEditor, setMenuOpen, setHistoryMetric, setInsightsOpen, setTimelineOpen, saveSnapshot, autoSaveMonthSnapshot, displayName, isDemo: demoMode, notify, showConfirm, isPro, showUpgrade, requirePro };
+  const requestBackupSoon = () => { if (!demoMode) backupSoonRef.current = true; };
+
+  const common = { requestBackupSoon, state: activeState, setState: activeSetState, totals, setEditor, setMenuOpen, setHistoryMetric, setInsightsOpen, setTimelineOpen, saveSnapshot, autoSaveMonthSnapshot, displayName, isDemo: demoMode, notify, showConfirm, isPro, showUpgrade, requirePro };
 
   if (authLoading) {
     return (
@@ -600,7 +606,7 @@ export function App() {
         />
       )}
 
-      {!demoMode && editor && <EditorModal editor={editor} setEditor={setEditor} state={state} setState={setState} autoSaveMonthSnapshot={autoSaveMonthSnapshot} totals={totals} isPro={isPro} showUpgrade={showUpgrade} />}
+      {!demoMode && editor && <EditorModal editor={editor} setEditor={setEditor} state={state} setState={setState} autoSaveMonthSnapshot={autoSaveMonthSnapshot} totals={totals} isPro={isPro} showUpgrade={showUpgrade} requestBackupSoon={requestBackupSoon} />}
 
       {state.showBackfillPrompt && (
         <BackfillPrompt state={activeState} setState={activeSetState} setTab={setTab} />

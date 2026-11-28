@@ -3884,8 +3884,9 @@ button:focus-visible {
    Dashboard carousel + historical snapshot pill removal
    ========================================================= */
 
-/* Remove old historical snapshot status pills/banners */
-.snapshot-banner,
+/* Remove old historical snapshot status pills/banners. Scoped so it can't
+   hide anything on Accounts, which now shows its own save status (.acc-*). */
+.screen:not(.acc-page) .snapshot-banner,
 .historical-snapshot,
 .history-lock-pill,
 .locked-pill,
