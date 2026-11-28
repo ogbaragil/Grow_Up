@@ -1,7 +1,7 @@
 import { historyRows } from "../lib/history";
 import { useScrollLock } from "../hooks/useScrollLock";
 import React, { useMemo, useState } from "react";
-import { Menu, ChevronRight, X, ArrowLeft, ArrowRight, CircleDot } from "lucide-react";
+import { ChevronRight, X, ArrowLeft, ArrowRight, CircleDot } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Goals } from "./goals";
 import { shortMonthLabel } from "../lib/dates";
@@ -139,8 +139,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
   // ── Wealth Milestone card ───────────────────────────────────────────────
   if (item.category === "Wealth Milestone") {
     const netWorth = Number(totals.net || 0);
-    const milestoneAmounts = { "First 100k":100000, "Quarter Million":250000, "Half Million":500000, "Millionaire":1000000 };
-    const target = milestoneAmounts[item.title];
+    const target = Number(item.target) || 0;
     const remaining = target ? Math.max(0, target - netWorth) : 0;
 
     // Compute dates for all 3 scenarios
@@ -157,7 +156,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
         projected = (projected * (1 + monthlyReturn)) + monthlyAdd;
         if (projected >= target) {
           const d = new Date(new Date().getFullYear(), new Date().getMonth() + m, 1);
-          return { sc, label: d.toLocaleDateString("en-US", {month:"short",year:"numeric"}) };
+          return { sc, label: d.toLocaleDateString("en-AU", {month:"short",year:"numeric"}) };
         }
       }
       return { sc, label: "Beyond 60 years" };
@@ -219,7 +218,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
               </div>
               <div className="tl-debt-row-eta">
                 {a.freeDate
-                  ? <><b>{a.freeDate.toLocaleDateString("en-US",{month:"short",year:"numeric"})}</b><small>{money(a.monthlyPaydown)}/mo avg</small></>
+                  ? <><b>{a.freeDate.toLocaleDateString("en-AU",{month:"short",year:"numeric"})}</b><small>{money(a.monthlyPaydown)}/mo avg</small></>
                   : <small className="muted">Need more history</small>}
               </div>
             </div>
@@ -336,11 +335,8 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
         </button>
         <div>
           <h1>Wealth Timeline</h1>
-          <p>Your goals, milestones, and future wealth path.</p>
+          <p>Where your money is headed.</p>
         </div>
-        <button className="mini-menu-btn" onClick={()=>setMenuOpen(true)} aria-label="Open menu">
-          <Menu size={24}/>
-        </button>
       </div>
 
       <section className="timeline-hero timeline-v2-hero">

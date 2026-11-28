@@ -267,7 +267,7 @@ export function CompactTxn({ t }) {
   const d = new Date(t.occurrenceDate || t.displayDate || t.date);
   return (
     <div className="compact-txn">
-      <strong>{d.toLocaleString("en-US", { weekday:"short", day:"numeric", month:"short" })}</strong>
+      <strong>{d.toLocaleString("en-AU", { weekday:"short", day:"numeric", month:"short" })}</strong>
       <span><AppIcon icon={t.icon} fallback="💳" /></span>
       <p>{t.name}</p>
       <b className={t.type === "income" ? "success" : "danger"}>{money(t.amount)} {t.type === "expense" ? <ArrowDown size={13} strokeWidth={2.6} aria-hidden="true" /> : <ArrowUp size={13} strokeWidth={2.6} aria-hidden="true" />}</b>

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Menu, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { buildGrowUpInsights } from "../lib/insights";
 import { AppIcon } from "../components/AppIcon";
 
@@ -45,12 +45,9 @@ export function InsightsPage({ state, totals, setMenuOpen, setInsightsOpen }) {
           <ArrowLeft size={24}/>
         </button>
         <div>
-          <h1>Grow UP Insights</h1>
+          <h1>Insights</h1>
           <p>Smart signals from your wealth data.</p>
         </div>
-        <button className="mini-menu-btn" onClick={()=>setMenuOpen(true)} aria-label="Open menu">
-          <Menu size={24}/>
-        </button>
       </div>
 
       <section className="insight-hero-card">

@@ -73,8 +73,8 @@ export function HistoryPage({ state, setState, totals, metric, setHistoryMetric,
         </div>
       )}
 
-      <DonutCard title="What I Own" kind="asset" accounts={(current.accounts || []).filter(a=>a.kind==="asset")} />
-      <DonutCard title="What I Owe" kind="debt" accounts={(current.accounts || []).filter(a=>a.kind==="debt")} />
+      <DonutCard title="What I own" kind="asset" accounts={(current.accounts || []).filter(a=>a.kind==="asset")} />
+      <DonutCard title="What I owe" kind="debt" accounts={(current.accounts || []).filter(a=>a.kind==="debt")} />
 
       <Card>
         <h2>Account History</h2>

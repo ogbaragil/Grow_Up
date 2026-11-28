@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2, X, Check, ChevronRight, CalendarDays, NotebookPen
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Card, EmptyState, MonthBar, ScreenTitle } from "../components/ui";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "../lib/dates";
-import { money } from "../lib/money";
+import { money, shortMoney } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
 import { PRO_LIMITS } from "../config";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -438,7 +438,7 @@ export function DonutCard({ title, kind, accounts }) {
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
-            <div className="donut-center"><b className={kind==="debt"?"danger":""}>{kind==="debt" ? "-" : ""}{money(total)}</b><span>total</span></div>
+            <div className="donut-center" role="img" aria-label={`Total ${kind==="debt" ? "-" : ""}${money(total)}`}><b className={kind==="debt"?"danger":""} aria-hidden="true">{kind==="debt" ? "-" : ""}{shortMoney(total)}</b><span aria-hidden="true">total</span></div>
           </div>
           <div className="donut-legend">
             {data.map(d=>(

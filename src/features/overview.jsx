@@ -402,7 +402,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                 <span className="overview-goal-emoji"><AppIcon icon={primaryGoal.icon || goalIconForType(primaryGoal.goalType)} /></span>
               </div>
               <div className="overview-goal-info">
-                <p>{smartGoal?.deadlineScore < 1000*60*60*24*120 ? "Closest deadline" : "Top progress"}</p>
+                <p>{smartGoal?.modeLabel || "Your goal"}</p>
                 <h2>{primaryGoal.name}</h2>
                 <div className="overview-goal-status-row">
                   {goalForecast?.label && goalForecast.label !== "Need more history" && (
@@ -469,7 +469,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                   </span>
                   <div>
                     <strong>{txn.name}</strong>
-                    <small>{txn.dateObj.toLocaleDateString("en-US", { month:"short", day:"numeric" })}</small>
+                    <small>{txn.dateObj.toLocaleDateString("en-AU", { month:"short", day:"numeric" })}</small>
                   </div>
                   <b className={txn.type === "income" ? "gain" : "risk"}>
                     {txn.type === "income" ? "+" : "-"}{money(txn.amount)}
