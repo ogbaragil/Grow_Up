@@ -398,6 +398,11 @@ function transactionGoalEmailHtml(dueTransactions: any[], goalRows: any[], curre
       <p style="margin-top:24px">
         <a href="${APP_URL}" style="display:inline-block;background:#15181D;color:white;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700">Open Grow UP</a>
       </p>
+
+      <p style="margin-top:28px;font-size:12px;line-height:1.5;color:#8a8d8b">
+        You're getting this because reminder emails are on for your Grow UP account.
+        <a href="${APP_URL}/?tab=settings#email-reminders" style="color:#5f6561">Turn them off or change timing</a> in Settings.
+      </p>
     </div>
   `;
 }
