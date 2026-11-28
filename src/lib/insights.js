@@ -20,7 +20,7 @@ export function buildGrowUpInsights(state, totals) {
     insights.push({
       key: "net",
       icon: netChange >= 0 ? "↗" : "↘",
-      label: "Net Worth",
+      label: "Net worth",
       title: `${netChange >= 0 ? "Up" : "Down"} ${money(Math.abs(netChange))}`,
       body: `${netChange >= 0 ? "Growth" : "Drop"} versus the previous month.`,
       tone: netChange >= 0 ? "gain" : "risk"
@@ -45,7 +45,7 @@ export function buildGrowUpInsights(state, totals) {
     insights.push({
       key: "debt",
       icon: "!",
-      label: "Debt Pressure",
+      label: "Debt pressure",
       title: `${debtRatio}% debt ratio`,
       body: debtRatio <= 35 ? "Debt looks controlled relative to assets." : "Debt is taking a meaningful share of your balance sheet.",
       tone: debtRatio <= 35 ? "gain" : "risk"
@@ -67,7 +67,7 @@ export function buildGrowUpInsights(state, totals) {
       insights.push({
         key: "goal",
         icon: "◎",
-        label: "Goal Pace",
+        label: "Goal pace",
         title: `${best.goal.name} leads`,
         body: `${Math.round(best.calc.progress || 0)}% complete${best.forecast?.label ? ` · ${best.forecast.label}` : ""}.`,
         tone: "forecast"
@@ -82,7 +82,7 @@ export function buildGrowUpInsights(state, totals) {
     insights.push({
       key: "cashflow",
       icon: surplus >= 0 ? "+" : "−",
-      label: "Cash Flow",
+      label: "Cash flow",
       title: `${surplus >= 0 ? "Surplus" : "Shortfall"} ${money(Math.abs(surplus))}`,
       body: "Based on recurring and upcoming transactions currently entered.",
       tone: surplus >= 0 ? "gain" : "risk"
@@ -188,7 +188,7 @@ export function buildWealthTimelineItems(state, scenario = "balanced") {
       target:m.amount,
       detail:`${money(m.amount)} target · ${scenarioConfig.label} case`,
       tone:"gold",
-      category:"Wealth Milestone",
+      category:"Wealth milestone",
       sort:d ? d.getTime() : Number.MAX_SAFE_INTEGER - 8
     });
   });
