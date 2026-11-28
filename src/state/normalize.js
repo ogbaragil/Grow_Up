@@ -55,7 +55,8 @@ export function normalizeAccounts(accounts = []) {
       subtype: inferAccountSubtype(account),
       balance: Number(account.balance || 0),
       previous: Number(account.previous || 0),
-      ...(kind === "debt" && validInterestRate(account.interestRate) ? { interestRate: Number(account.interestRate) } : {})
+      ...(kind === "debt" && validInterestRate(account.interestRate) ? { interestRate: Number(account.interestRate) } : {}),
+      ...(kind === "debt" && account.interestRateSet === true ? { interestRateSet: true } : {})
     });
   }
 
@@ -133,6 +134,17 @@ export function validInterestRate(value) {
   if (value === null || value === undefined || value === "") return false;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 && n <= 100;
+}
+
+// The rate the user chose for a debt, or null when they haven't chosen one.
+// The Interest rate field writes interestRateSet: true with every value it
+// saves. Older data can carry interestRate: 0 as a default; without the flag
+// that 0 means "not set", so Insights falls back to a typical rate. A rate
+// above 0 is honoured either way.
+export function userInterestRate(account) {
+  if (!account || !validInterestRate(account.interestRate)) return null;
+  const n = Number(account.interestRate);
+  return n > 0 || account.interestRateSet === true ? n : null;
 }
 
 export function safeId() {
