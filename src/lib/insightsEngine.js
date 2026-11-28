@@ -41,7 +41,7 @@ const isHomeLoan = (a) =>
   a.kind === "debt" && a.subtype !== "credit_card" &&
   (/home|mortgage|house|property|offset/i.test(a.name || "") || /🏠|🏡/.test(a.icon || ""));
 
-const isCash = (a) =>
+export const isCash = (a) =>
   a.kind === "asset" && (
     a.subtype === "savings" || a.subtype === "emergency" ||
     (a.subtype === "other" && /cash|everyday|offset|transaction|bank|saving/i.test(a.name || ""))
