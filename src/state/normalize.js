@@ -87,7 +87,7 @@ export function normalizeSnapshot(snapshot = {}) {
 
 export function normalizeGrowState(rawState = {}) {
   const base = { ...EMPTY_STATE, ...rawState };
-  base.currency = isSupportedCurrency(base.currency) ? base.currency : "USD";
+  base.currency = isSupportedCurrency(base.currency) ? base.currency : "AUD";
 
   // Migration: existing users have no profileComplete in saved state.
   // Treat anyone with existing data as already set up so they skip the wizard.
@@ -151,7 +151,7 @@ export const EMPTY_STATE = {
     roughDebt: null
   },
   mode: "Real Mode",
-  currency: "USD",
+  currency: "AUD",
   selectedMonth: monthKey(),
   accounts: [],
   transactions: [],
