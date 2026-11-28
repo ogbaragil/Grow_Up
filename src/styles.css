@@ -11512,3 +11512,8 @@ html, body, #root { font-variant-numeric: tabular-nums; }
 .cx-slider-wrap.disabled { cursor: not-allowed; }
 .cx-screen .cx-slider-wrap input.cx-slider { pointer-events: none; margin: 0 !important; touch-action: pan-y; }
 .cx-slider:focus-visible { outline: 3px solid rgba(47,143,91,.45); outline-offset: 6px; }
+
+.timeline-scenario-note { margin: -8px 4px 16px; font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--muted); }
+.timeline-item.tappable:focus-visible { outline: 3px solid #2F8F5B; outline-offset: 3px; border-radius: 22px; }
+.cx-target { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(230,194,119,.16); color: #fff; font-size: 13.5px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.cx-target svg { color: #E6C277; flex: none; }

@@ -62,7 +62,11 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const [historyMetric, setHistoryMetric] = useState(null);
-  const [compoundOpen, setCompoundOpen] = useState(false);
+  const [compoundOpen, setCompoundOpenRaw] = useState(false);
+  // A target handed over from the Wealth Timeline ("See $250K in Compound").
+  const [compoundTarget, setCompoundTarget] = useState(null);
+  const setCompoundOpen = (v) => { if (!v) setCompoundTarget(null); setCompoundOpenRaw(v); };
+  const openCompoundFor = (target) => { setCompoundTarget(Number(target) || null); setCompoundOpenRaw(true); };
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [session, setSession] = useState(null);
@@ -510,7 +514,7 @@ export function App() {
     <div className="app-shell">
       <main className="phone">
         {timelineOpen && isPro ? (
-          <WealthTimelinePage state={activeState} setState={setState} setMenuOpen={setMenuOpen} setTimelineOpen={setTimelineOpen} setCompoundOpen={setCompoundOpen} setTab={setTab} />
+          <WealthTimelinePage state={activeState} setState={setState} setMenuOpen={setMenuOpen} setTimelineOpen={setTimelineOpen} setCompoundOpen={setCompoundOpen} openCompoundFor={openCompoundFor} setEditor={demoMode ? null : setEditor} setTab={setTab} />
         ) : timelineOpen && !isPro ? (
           <>{setTimelineOpen(false)}{showUpgrade("timeline")}</>
         ) : insightsOpen && isPro ? (
@@ -518,7 +522,7 @@ export function App() {
         ) : insightsOpen && !isPro ? (
           <>{setInsightsOpen(false)}{showUpgrade("insights")}</>
         ) : compoundOpen && isPro ? (
-          <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={demoMode ? () => {} : setState} totals={totals} setEditor={demoMode ? null : setEditor} />
+          <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={demoMode ? () => {} : setState} totals={totals} setEditor={demoMode ? null : setEditor} target={compoundTarget} />
         ) : compoundOpen && !isPro ? (
           <CompoundWealthPage setCompoundOpen={setCompoundOpen} state={activeState} setState={() => {}} totals={totals} readOnly showUpgrade={showUpgrade} />
         ) : historyMetric ? (
