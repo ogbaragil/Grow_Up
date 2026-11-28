@@ -471,7 +471,7 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
 
   // What's missing, said plainly.
   const missing = [];
-  if (!lastMonth.available) missing.push({ key: "balances", text: `Save your balances again next month to see what changed and why.` });
+  if (!lastMonth.available) missing.push({ key: "balances", text: `Save your balances again next month to see what changed and why.`, action: { label: "Update accounts", to: "assets" } });
   if (!flow.income) missing.push({ key: "income", text: "Add your income in Cash Flow to see your savings rate and money date." });
   if (!flow.spending) missing.push({ key: "spending", text: "Add your bills and regular spending in Cash Flow to see where your money goes." });
   else if (flow.expenseItems < 4) missing.push({ key: "few-items", text: `Only ${flow.expenseItems} spending ${flow.expenseItems === 1 ? "item is" : "items are"} in Cash Flow, so your real spending is probably higher than shown.` });
