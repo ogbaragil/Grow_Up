@@ -368,6 +368,27 @@ function prevMonthKey(key: string) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+// Opening balances (signed) of accounts first seen with a balance in `toKey`:
+// an account added this month isn't growth or a loss, so "over last month"
+// leaves it out. Same rule as the app's src/lib/newAccounts.js.
+function newAccountsNet(state: any, toKey: string) {
+  const months: Record<string, any[]> = {};
+  for (const [key, snap] of Object.entries(state?.monthSnapshots || {}) as [string, any][]) {
+    if (snap?.accounts?.length) months[key] = snap.accounts;
+  }
+  if (!months[toKey] && (state?.accounts || []).length) months[toKey] = state.accounts;
+  const keys = Object.keys(months).sort();
+  if (!months[toKey] || keys[0] === toKey) return 0;
+  const seen = new Set<string>();
+  for (const key of keys) {
+    if (key >= toKey) break;
+    for (const a of months[key]) if (a?.id && Number(a.balance || 0) !== 0) seen.add(a.id);
+  }
+  return months[toKey]
+    .filter((a: any) => a?.id && Number(a.balance || 0) !== 0 && !seen.has(a.id))
+    .reduce((sum: number, a: any) => sum + (a.kind === "debt" ? -1 : 1) * Number(a.balance || 0), 0);
+}
+
 function netWorthSummary(state: any) {
   const latest = latestDashboardState(state);
   const totals = computeTotals(latest);
@@ -375,7 +396,7 @@ function netWorthSummary(state: any) {
   const prevNet = prev
     ? Number(prev.net ?? (Number(prev.assets || 0) - Number(prev.debts || 0)))
     : null;
-  return { ...totals, change: prevNet === null ? null : totals.net - prevNet };
+  return { ...totals, change: prevNet === null ? null : totals.net - prevNet - newAccountsNet(latest, latest.selectedMonth) };
 }
 
 function goalDetail(calc: any, currency: string) {
