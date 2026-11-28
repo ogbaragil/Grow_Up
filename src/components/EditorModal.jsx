@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { Trash2, X } from "lucide-react";
+import { AppIcon, ICON_CHOICES, iconFor, iconLabel } from "./AppIcon";
 import { PRO_LIMITS } from "../config";
 import { goalColorForType, goalIconForType } from "../lib/goals";
 import { money } from "../lib/money";
@@ -81,7 +82,7 @@ export function QuickAddPicker({ presets, onSelect }) {
     <div className="quickadd-grid">
       {presets.map(p => (
         <button key={p.name} type="button" className="quickadd-chip" onClick={() => onSelect(p)}>
-          <span>{p.icon}</span>
+          <span className="quickadd-icon"><AppIcon icon={p.icon} /></span>
           <span>{p.name}</span>
         </button>
       ))}
@@ -89,26 +90,27 @@ export function QuickAddPicker({ presets, onSelect }) {
   );
 }
 
+// Icon picker. Values are still stored as emoji (see AppIcon.jsx) and drawn
+// as Lucide icons. A custom value typed before this change still shows.
 export function EmojiPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
+  const known = !!iconFor(value);
   return (
-    <div className="emoji-picker-wrap">
+    <div className="emoji-picker-wrap icon-picker">
       <div className="emoji-input-row">
-        <input
-          className="emoji-text-input"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          placeholder="Emoji or text"
-          maxLength={4}
-        />
-        <button type="button" className="emoji-grid-toggle" onClick={() => setOpen(v => !v)}>
-          {open ? "Close" : "Pick"}
+        <span className="icon-picker-current" aria-hidden="true"><AppIcon icon={value} fallback="🎯" /></span>
+        <span className="icon-picker-name">{value ? (known ? iconLabel(value) : "Custom") : "Default icon"}</span>
+        <button type="button" className="emoji-grid-toggle" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+          {open ? "Close" : "Change"}
         </button>
       </div>
       {open && (
-        <div className="emoji-grid">
-          {COMMON_EMOJIS.map(e => (
-            <button key={e} type="button" onClick={() => { onChange(e); setOpen(false); }}>{e}</button>
+        <div className="emoji-grid icon-grid" role="listbox" aria-label="Choose an icon">
+          {ICON_CHOICES.map(e => (
+            <button key={e} type="button" role="option" aria-selected={e === value} aria-label={iconLabel(e)}
+              className={e === value ? "selected" : ""} onClick={() => { onChange(e); setOpen(false); }}>
+              <AppIcon icon={e} />
+            </button>
           ))}
         </div>
       )}
@@ -339,7 +341,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
           </button>
         )}
         <label>Name<input value={form.name} onChange={e=>change("name", e.target.value)} /></label>
-        <label>Icon / Emoji<EmojiPicker value={form.icon} onChange={v => change("icon", v)} /></label>
+        <label>Icon<EmojiPicker value={form.icon} onChange={v => change("icon", v)} /></label>
 
         {editor.type === "account" && <>
           <label>Kind<select value={form.kind} onChange={e=>change("kind", e.target.value)}><option value="asset">Asset</option><option value="debt">Debt</option></select></label>

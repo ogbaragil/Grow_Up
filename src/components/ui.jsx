@@ -1,5 +1,6 @@
 import React from "react";
-import { Menu, Plus, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
+import { Menu, Plus, ChevronLeft, ChevronRight, ArrowLeft, Check, Sparkles } from "lucide-react";
+import { AppIcon } from "./AppIcon";
 import { addMonths, canMoveToMonth, monthLabel } from "../lib/dates";
 
 export function ScreenTitle({ title, sub, setMenuOpen, back, action }) {
@@ -29,9 +30,9 @@ export function MonthBar({ state, setState, thin=false, hasUnsaved=false }) {
 
   // Status: unsaved changes > saved snapshot > no snapshot (past month) > current month
   const statusDot = hasUnsaved
-    ? { icon:"●", color:"#fbbf24", title:"Unsaved changes" }
+    ? { icon:<span className="month-status-pip" />, color:"#fbbf24", title:"Unsaved changes" }
     : hasSnapshot
-      ? { icon:"✓", color:"#86efac", title:"Snapshot saved" }
+      ? { icon:<Check size={16} strokeWidth={3} aria-hidden="true" />, color:"#86efac", title:"Snapshot saved" }
       : null;
 
   return (
@@ -58,7 +59,7 @@ export function MonthBar({ state, setState, thin=false, hasUnsaved=false }) {
 export function EmptyState({ title, text, action, onClick, icon }) {
   return (
     <div className="empty-state-v2">
-      <div className="empty-state-icon">{icon || "✦"}</div>
+      <div className="empty-state-icon">{icon ? <AppIcon icon={icon} /> : <Sparkles size="1em" aria-hidden="true" />}</div>
       <h3>{title}</h3>
       <p>{text}</p>
       {action && (
