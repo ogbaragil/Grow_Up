@@ -144,12 +144,89 @@ function CwField({ k, label, hint, value, onCommit, format, disabled }) {
         <CwValue id={id} label={label} value={value} onCommit={(v) => onCommit(k, v)} format={format} disabled={disabled} />
       </div>
       {hint && <p className="cx-hint">{hint}</p>}
+      <CwSlider label={label} min={min} max={sliderMax} step={step} disabled={disabled}
+        value={value} onChange={(v) => onCommit(k, v)} />
+    </div>
+  );
+}
+
+// Slider that scrolling can never move.
+// The native range input stays for keyboard and screen-reader use (arrow
+// keys, focus ring), but it ignores the pointer: touches and the mouse wheel
+// pass straight through to the page. A value only changes when:
+//   - a touch moves sideways first (more than 8px, more horizontal than
+//     vertical) — a vertical swipe is left to the browser as a scroll;
+//   - the mouse is pressed on the slider and dragged, or clicked on it;
+//   - the slider has keyboard focus and an arrow/Home/End/Page key is used.
+const DRAG_START_PX = 8;
+const THUMB_PX = 24;
+
+function CwSlider({ label, min, max, step, value, onChange, disabled }) {
+  const wrapRef = useRef(null);
+  const drag = useRef(null);
+  const shown = Math.min(Math.max(Number(value) || 0, min), max);
+  const fill = ((shown - min) / (max - min)) * 100;
+
+  const valueAt = (clientX) => {
+    const r = wrapRef.current.getBoundingClientRect();
+    const usable = Math.max(1, r.width - THUMB_PX);
+    const t = Math.min(1, Math.max(0, (clientX - r.left - THUMB_PX / 2) / usable));
+    const raw = min + t * (max - min);
+    const snapped = Math.round(raw / step) * step;
+    return Number(Math.min(max, Math.max(min, snapped)).toFixed(4));
+  };
+  const set = (clientX) => {
+    const v = valueAt(clientX);
+    if (v !== shown) onChange(v);
+  };
+
+  const onPointerDown = (e) => {
+    if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, mouse: e.pointerType === "mouse" };
+    if (drag.current.mouse) {
+      // A mouse press is always deliberate: start dragging straight away.
+      e.preventDefault();
+      drag.current.active = true;
+      wrapRef.current.setPointerCapture?.(e.pointerId);
+      wrapRef.current.querySelector("input")?.focus({ preventScroll: true });
+      set(e.clientX);
+    }
+  };
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.active) {
+      const dx = Math.abs(e.clientX - d.x), dy = Math.abs(e.clientY - d.y);
+      if (dy > DRAG_START_PX && dy >= dx) { drag.current = null; return; } // it's a scroll
+      if (dx < DRAG_START_PX || dx < dy) return; // not decided yet
+      d.active = true;
+      wrapRef.current.setPointerCapture?.(e.pointerId);
+    }
+    set(e.clientX);
+  };
+  const end = (e) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    wrapRef.current?.releasePointerCapture?.(e.pointerId);
+  };
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`cx-slider-wrap${disabled ? " disabled" : ""}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+    >
       <input
-        type="range" className="cx-slider" aria-label={`${label} slider`}
-        min={min} max={sliderMax} step={step} disabled={disabled}
-        value={Math.min(Math.max(Number(value) || 0, min), sliderMax)}
-        onChange={(e) => onCommit(k, Number(e.target.value))}
-        style={{ "--fill": `${((Math.min(Number(value) || 0, sliderMax) - min) / (sliderMax - min)) * 100}%` }}
+        type="range" className="cx-slider" aria-label={`${label} slider`} tabIndex={disabled ? -1 : 0}
+        min={min} max={max} step={step} disabled={disabled}
+        value={shown}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ "--fill": `${fill}%` }}
       />
     </div>
   );
