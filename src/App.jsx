@@ -13,6 +13,7 @@ import { HistoryPage } from "./features/history";
 import { InsightsPage } from "./features/insights";
 import { DeleteAccountPage, LegalPage, SupportPage } from "./features/legal";
 import { OnboardingTips, OnboardingWizard } from "./features/onboarding";
+import { avatarSeed } from "./components/Avatar";
 import { BackfillPrompt, MinimalOverview } from "./features/overview";
 import { Settings } from "./features/settings";
 import { WealthTimelinePage } from "./features/timeline";
@@ -504,6 +505,7 @@ export function App() {
             state={state}
             setState={setState}
             onComplete={() => {}}
+            avatarSeed={avatarSeed(session)}
           />
         </main>
       </div>
