@@ -16,7 +16,7 @@ import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMo
 import { computeTotals, latestDashboardState } from "./insights";
 import { money } from "./money";
 import { addFrequency, normalizeFrequency } from "./transactions";
-import { validInterestRate } from "../state/normalize";
+import { userInterestRate } from "../state/normalize";
 
 // ── Formatting helpers ─────────────────────────────────────────────────────
 const MINUS = "−";
@@ -61,7 +61,8 @@ const assetGroup = (a) => {
 // Typical Australian rates, used only when an account has no rate of its own.
 export const TYPICAL_RATES = { card: 20, personal: 11, car: 9, student: 0, other: 10 };
 export function debtRate(a) {
-  if (validInterestRate(a.interestRate)) return { rate: Number(a.interestRate), assumed: false };
+  const own = userInterestRate(a);
+  if (own !== null) return { rate: own, assumed: false };
   if (a.subtype === "credit_card") return { rate: TYPICAL_RATES.card, assumed: true };
   const name = a.name || "";
   if (/student|hecs|help/i.test(name)) return { rate: TYPICAL_RATES.student, assumed: true };
@@ -290,7 +291,7 @@ export function debtPicture(state, accounts) {
   const live = new Map((state.accounts || []).map(a => [a.id, a]));
   const otherRows = other.map(a => {
     const src = live.get(a.id);
-    const { rate, assumed } = debtRate(src && validInterestRate(src.interestRate) ? src : a);
+    const { rate, assumed } = debtRate(src && userInterestRate(src) !== null ? src : a);
     const balance = Number(a.balance || 0);
     return { account: a, name: a.name, balance, rate, assumed, monthlyInterest: (balance * rate) / 100 / 12 };
   }).sort((a, b) => b.monthlyInterest - a.monthlyInterest || b.balance - a.balance);
@@ -322,7 +323,10 @@ export function debtPicture(state, accounts) {
 // ── Money date ─────────────────────────────────────────────────────────────
 // When your cash would run out. With a shortfall, at today's plan; with a
 // surplus, if your income stopped today. Then how much a monthly top-up moves
-// that date.
+// that date. `flow` is a typical month ({ income, spending }), the same
+// monthly-normalised figures the Cash Flow page shows (yearly items count a
+// twelfth, quarterly a third), so a lumpy month doesn't move the date.
+const LONG_MONTHS = 120; // beyond 10 years, a date is not meaningful
 export function moneyDate(accounts, flow, today = new Date()) {
   const cashAccounts = accounts.filter(isCash);
   const cash = cashAccounts.reduce((s, a) => s + Math.max(0, Number(a.balance || 0)), 0);
@@ -338,16 +342,23 @@ export function moneyDate(accounts, flow, today = new Date()) {
   if (flow.income < out) {
     const burn = out - flow.income;
     const months = cash / burn;
-    const topUp = roundUpTo(burn / 2, 50);
-    const newBurn = Math.max(1, burn - topUp);
-    const later = Math.round(cash / newBurn - months);
+    const far = months > LONG_MONTHS;
+    // Small gaps: the top-up that closes the gap. Larger: half of it.
+    const closes = burn <= 100;
+    const topUp = closes ? roundUpTo(burn, 10) : roundUpTo(burn / 2, 50);
+    const newBurn = burn - topUp;
+    const later = newBurn > 0 ? Math.round(cash / newBurn - months) : null;
     return {
-      available: true, mode: "shortfall", cash, burn, months, date: at(months),
-      sentence: cash > 0
-        ? `At your current plan you spend ${plainMoney(burn)} a month more than you earn, so your cash runs out around ${monthYearOf(at(months))}.`
-        : `You spend ${plainMoney(burn)} a month more than you earn, and no cash is recorded to cover it.`,
+      available: true, mode: "shortfall", cash, burn, months, far, date: far ? null : at(months),
+      sentence: cash <= 0
+        ? `In a typical month you spend ${plainMoney(burn)} more than you earn, and no cash is recorded to cover it.`
+        : far
+          ? `In a typical month you spend ${plainMoney(burn)} more than you earn. At that rate your cash lasts more than 10 years.`
+          : `In a typical month you spend ${plainMoney(burn)} more than you earn, so your cash runs out around ${monthYearOf(at(months))}.`,
       topUp, moveBy: later,
-      topUpLine: cash > 0 && later > 0 ? `Top up ${money(topUp)} a month to move it ${later} ${later === 1 ? "month" : "months"} later.` : `Closing the ${money(burn)} gap each month stops the run-down.`,
+      topUpLine: newBurn <= 0
+        ? `Top up ${money(topUp)} a month to close the gap, and your cash stops running down.`
+        : `Top up ${money(topUp)} a month to move it ${later} ${later === 1 ? "month" : "months"} later.`,
       cashNames: cashAccounts.map(a => a.name),
     };
   }
@@ -396,7 +407,8 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
   const rate = savingsRate(state, 3);
   const goals = goalPace(state, totals);
   const debt = debtPicture(state, accounts);
-  const runway = moneyDate(accounts, flow);
+  // Typical month, as on the Cash Flow page (not this calendar month).
+  const runway = moneyDate(accounts, { income: totals.income, spending: totals.expenses });
   const falling = fallingAccounts(state, accounts);
 
   // Balances vs plan: if the plan kept a lot more than balances grew, the
@@ -411,7 +423,7 @@ export function buildInsightsReport(rawState, { period = 1 } = {}) {
   // What to do next: ranked, three at most.
   const next = [];
   if (runway.available && runway.mode === "shortfall") {
-    next.push({ key: "money-date", severity: 5, tone: "risk", icon: "⚠", title: runway.cash > 0 ? `Your cash runs out around ${monthYearOf(runway.date)}` : `You're ${money(runway.burn)} a month short`, body: runway.topUpLine, action: { label: "Open Cash Flow", to: "cash" } });
+    next.push({ key: "money-date", severity: runway.far ? 2 : 5, tone: "risk", icon: "⚠", title: runway.cash > 0 && !runway.far ? `Your cash runs out around ${monthYearOf(runway.date)}` : `You're ${money(runway.burn)} a month short in a typical month`, body: runway.topUpLine, action: { label: "Open Cash Flow", to: "cash" } });
   }
   if (goals.behind.length) {
     const worst = goals.behind[0];
