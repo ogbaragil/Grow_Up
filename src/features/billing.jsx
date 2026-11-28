@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { X } from "lucide-react";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../supabaseClient";
-import { PRO_FEATURES, PRO_LIMITS, STRIPE_PRICES } from "../config";
+import { EDGE_FUNCTIONS, PRO_FEATURES, PRO_LIMITS, STRIPE_PRICES } from "../config";
 import { isNativeIOS, purchasePro, restorePurchases } from "../lib/iap";
 
 export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscription }) {
@@ -67,7 +67,7 @@ export function UpgradeSheet({ reason, onClose, session, notify, refreshSubscrip
       const priceId = STRIPE_PRICES[plan];
 
       // Call edge function directly via fetch so we can read non-2xx bodies
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/swift-worker`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTIONS.checkout}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

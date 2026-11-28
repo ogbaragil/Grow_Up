@@ -1,6 +1,6 @@
 import { getCurrentAge } from "../lib/user";
 import { timeAgo } from "../lib/dates";
-import { createPortalSession, PRO_LIMITS } from "../config";
+import { createPortalSession, PRO_LIMITS, SUPPORT_EMAIL } from "../config";
 import { isNativeIOS, openManageSubscriptions } from "../lib/iap";
 import { CURRENCY_OPTIONS } from "../lib/money";
 import React, { useEffect, useState } from "react";
@@ -125,10 +125,23 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
     if (isDemo) return;
     if (isNativeIOS()) { await openManageSubscriptions(); return; }
     setPortalLoading(true);
-    const url = await createPortalSession(session);
+    const { url, reason, provider } = await createPortalSession(session);
+    if (url) {
+      // Navigate in place: a window.open after an await is blocked as a popup
+      // in iOS PWAs and some Android browsers. Stripe returns to Settings.
+      window.location.assign(url);
+      return;
+    }
     setPortalLoading(false);
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
-    else notify("Couldn't open the billing portal — please try again or contact support.", "error");
+    const messages = {
+      not_signed_in: "Please sign in again to manage your plan.",
+      no_customer: `Your Pro plan wasn't bought through Grow UP's checkout, so there's no billing to manage here. Questions? Email ${SUPPORT_EMAIL}.`,
+      managed_by_store: provider === "apple"
+        ? "Your plan is billed by Apple. Manage it in iPhone Settings → your name → Subscriptions."
+        : "Your plan is billed by Google Play. Manage it in the Play Store → Payments & subscriptions.",
+      not_deployed: `Plan management is unavailable right now. Please email ${SUPPORT_EMAIL} and we'll sort it out.`,
+    };
+    notify(messages[reason] || "Couldn't open plan management. Please try again in a minute.", reason === "managed_by_store" ? "info" : "error");
   };
 
   const resetLocal = async () => {
