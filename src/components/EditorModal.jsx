@@ -6,7 +6,7 @@ import { PRO_LIMITS } from "../config";
 import { goalColorForType, goalIconForType } from "../lib/goals";
 import { money } from "../lib/money";
 import { monthKey } from "../lib/dates";
-import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId } from "../state/normalize";
+import { ACCOUNT_SUBTYPE_OPTIONS, inferAccountSubtype, safeId, validInterestRate } from "../state/normalize";
 
 const EDITOR_NOUN = { account: "account", transaction: "cash flow item", goal: "goal" };
 
@@ -149,6 +149,7 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
     subtype:item.subtype || inferAccountSubtype(item),
     balance:item.balance || "",
     previous:item.previous || "",
+    interestRate:validInterestRate(item.interestRate) ? String(item.interestRate) : "",
     type:item.type || "expense",
     amount:item.amount || "",
     date:item.date ? item.date.slice(0,10) : new Date().toISOString().slice(0,10),
@@ -194,7 +195,10 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
         kind:form.kind,
         subtype:form.subtype || "other",
         balance:Number(form.balance || 0),
-        previous:Number(item.previous || 0)
+        previous:Number(item.previous || 0),
+        // Debts only. Blank (or an asset) clears it: undefined is dropped
+        // when the state is saved, so the account falls back to a typical rate.
+        interestRate:form.kind === "debt" && validInterestRate(form.interestRate) ? Math.round(Number(form.interestRate) * 100) / 100 : undefined
       };
       const isNew = !item.id;
       const accounts = item.id ? state.accounts.map(a => a.id === item.id ? { ...a, ...acct } : a) : [...state.accounts, acct];
@@ -347,6 +351,12 @@ export function EditorModal({ editor, setEditor, state, setState, autoSaveMonthS
           <label>Kind<select value={form.kind} onChange={e=>change("kind", e.target.value)}><option value="asset">Asset</option><option value="debt">Debt</option></select></label>
           <label>Subtype<select value={form.subtype} onChange={e=>change("subtype", e.target.value)}>{ACCOUNT_SUBTYPE_OPTIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><small className="field-caption">Helps with goal matching and insights.</small></label>
           <label>Current balance<input type="number" value={form.balance} onChange={e=>change("balance", e.target.value)} /></label>
+          {form.kind === "debt" && (
+            <label>Interest rate (% a year, optional)
+              <input type="number" inputMode="decimal" min="0" max="100" step="0.01" placeholder="e.g. 11.5" value={form.interestRate} onChange={e=>change("interestRate", e.target.value)} aria-invalid={form.interestRate !== "" && !validInterestRate(form.interestRate)} />
+              <small className="field-caption">{form.interestRate !== "" && !validInterestRate(form.interestRate) ? "Enter a rate between 0 and 100, or leave it blank." : "Insights uses this to work out what the debt costs. Leave blank to use a typical rate."}</small>
+            </label>
+          )}
         </>}
 
         {editor.type === "transaction" && <>
