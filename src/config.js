@@ -22,7 +22,39 @@ export const STRIPE_PRICES = {
 export const EDGE_FUNCTIONS = {
   checkout: import.meta.env.VITE_FN_CHECKOUT || "swift-worker",
   portal:   import.meta.env.VITE_FN_PORTAL   || "create-portal-session",
+  deletion: import.meta.env.VITE_FN_DELETION || "request-account-deletion",
 };
+
+// Sends a Delete Your Account request: the function records it and emails
+// support. Works signed out (anon key); a signed-in user's token is sent so
+// support can see the request came from inside the account.
+// Returns { ok: true } only when the support email was accepted, otherwise
+// { ok: false, reason } with one of:
+//   "invalid_email" · "too_many" · "not_deployed" · "offline" · "error"
+export async function requestAccountDeletion(email) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return { ok: false, reason: "error" };
+  let token = SUPABASE_ANON_KEY;
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data?.session?.access_token) token = data.session.access_token;
+  } catch { /* signed out is fine */ }
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTIONS.deletion}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ email }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    if (res.ok && data?.ok) return { ok: true };
+    if (data?.code === "invalid_email") return { ok: false, reason: "invalid_email" };
+    if (data?.code === "too_many" || res.status === 429) return { ok: false, reason: "too_many" };
+    if (res.status === 404) return { ok: false, reason: "not_deployed" };
+    return { ok: false, reason: "error" };
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+}
 
 export const PRO_LIMITS = { accounts: 6, goals: 2, transactions: 5, snapshotMonths: 3 };
 export const PRO_FEATURES = [
