@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient";
-import { SUPPORT_EMAIL } from "../config";
-import { CircleCheck, Sprout } from "lucide-react";
+import { SUPPORT_EMAIL, requestAccountDeletion } from "../config";
+import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 
 export function LegalPage({ type }) {
   const isPrivacy = type === "privacy";
@@ -166,65 +166,118 @@ export function TermsContent() {
 
 
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function DeleteAccountPage() {
   const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  // idle → sending → sent | error. Success only shows once support has the request.
+  const [status, setStatus] = useState("idle");
+  const [errorReason, setErrorReason] = useState(null);
+  const [sentTo, setSentTo] = useState("");
 
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getUser()
-      .then(({ data }) => { if (data?.user?.email) setEmail(data.user.email); })
+      .then(({ data }) => { if (data?.user?.email) setEmail(prev => prev || data.user.email); })
       .catch(() => {});
   }, []);
 
-  const handleSubmit = async () => {
-    if (!email) return;
-    if (supabase) {
-      await supabase.from("account_deletion_requests").insert({ email, requested_at: new Date().toISOString() }).catch(() => {});
+  const trimmed = email.trim();
+  const validEmail = EMAIL_RE.test(trimmed);
+  const sending = status === "sending";
+  const canSubmit = validEmail && !sending;
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
+    if (!canSubmit) return;
+    setStatus("sending");
+    setErrorReason(null);
+    const result = await requestAccountDeletion(trimmed);
+    if (result.ok) {
+      setSentTo(trimmed);
+      setStatus("sent");
+    } else {
+      setErrorReason(result.reason);
+      setStatus("error");
     }
-    setSubmitted(true);
   };
+
+  const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Delete my Grow UP account")}&body=${encodeURIComponent(
+    `Please delete my Grow UP account and all its data.\n\nAccount email: ${trimmed || "(your account email)"}`
+  )}`;
+
+  const errorText = {
+    invalid_email: "That email address doesn't look right. Check it and try again.",
+    too_many: "We've already had several requests for this email in the last hour.",
+    offline: "We couldn't reach Grow UP. Check your connection and try again.",
+  }[errorReason] || "Your request didn't go through.";
 
   return (
     <div style={{maxWidth:480,margin:"0 auto",padding:"48px 24px",fontFamily:"inherit"}}>
       <div style={{textAlign:"center",marginBottom:32}}>
-        <div style={{fontSize:48,marginBottom:12,color:"var(--green)"}}><Sprout size="1em" strokeWidth={1.8} aria-hidden="true" /></div>
+        <img className="legal-logo" src="/icons/growup-logo.png" alt="Grow UP" style={{display:"block",margin:"0 auto 12px"}} />
         <h1 style={{fontSize:28,fontWeight:900,margin:"0 0 8px"}}>Delete Your Account</h1>
         <p style={{color:"#6D706F",margin:0,lineHeight:1.5}}>
           Submit your request below. We'll permanently delete your account and all associated data within 30 days.
         </p>
       </div>
 
-      {submitted ? (
-        <div style={{background:"#e8f7ee",border:"1.5px solid #3fa463",borderRadius:16,padding:24,textAlign:"center"}}>
-          <div style={{fontSize:32,marginBottom:12,color:"var(--green)"}}><CircleCheck size="1em" strokeWidth={2} aria-hidden="true" /></div>
-          <h2 style={{color:"#1a7a40",margin:"0 0 8px",fontSize:20,fontWeight:900}}>Request received</h2>
-          <p style={{color:"#236b4a",margin:0}}>We'll process your deletion request within 30 days and send a confirmation to <strong>{email}</strong>.</p>
+      {status === "sent" ? (
+        <div role="status" aria-live="polite" style={{background:"#e8f7ee",border:"1.5px solid #3fa463",borderRadius:16,padding:24,textAlign:"center"}}>
+          <div style={{fontSize:32,marginBottom:12,color:"#2F8F5B"}}><CircleCheck size="1em" strokeWidth={2} aria-hidden="true" /></div>
+          <h2 style={{color:"#1a7a40",margin:"0 0 8px",fontSize:20,fontWeight:900}}>Request sent</h2>
+          <p style={{color:"#236b4a",margin:0,lineHeight:1.5}}>
+            Our support team has your request. We'll delete your account and all its data within 30 days, and email <strong>{sentTo}</strong> when it's done.
+          </p>
         </div>
       ) : (
-        <div style={{background:"white",border:"1.5px solid #e5e7eb",borderRadius:16,padding:24}}>
+        <form onSubmit={handleSubmit} noValidate style={{background:"white",border:"1.5px solid #e5e7eb",borderRadius:16,padding:24}}>
           <label style={{display:"block",marginBottom:16}}>
             <span style={{fontSize:14,fontWeight:800,color:"#374151",display:"block",marginBottom:6}}>Email address on your account</span>
             <input
               type="email"
+              autoComplete="email"
+              inputMode="email"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              disabled={sending}
+              onChange={e => { setEmail(e.target.value); if (status === "error") setStatus("idle"); }}
               placeholder="you@example.com"
               style={{width:"100%",padding:"12px 14px",borderRadius:12,border:"1.5px solid #d1d5db",fontSize:16,boxSizing:"border-box"}}
             />
           </label>
+
+          {status === "error" && (
+            <div role="alert" style={{display:"flex",gap:10,alignItems:"flex-start",background:"#fdeceb",border:"1.5px solid #f3b4ae",borderRadius:12,padding:"12px 14px",marginBottom:16,textAlign:"left"}}>
+              <CircleAlert size={20} color="#c2412d" aria-hidden="true" style={{flex:"none",marginTop:1}} />
+              <div style={{fontSize:14,lineHeight:1.5,color:"#7a2318"}}>
+                <strong style={{display:"block"}}>{errorText}</strong>
+                {errorReason !== "invalid_email" && (
+                  <>Nothing was sent. Please email <a href={mailto} style={{color:"#c2412d",fontWeight:800}}>{SUPPORT_EMAIL}</a> from your account email and we'll delete it for you.</>
+                )}
+              </div>
+            </div>
+          )}
+
           <button
-            onClick={handleSubmit}
-            disabled={!email}
-            style={{width:"100%",padding:14,borderRadius:12,background:email?"#e5292f":"#d1d5db",color:"white",fontWeight:900,fontSize:16,border:"none",cursor:email?"pointer":"not-allowed"}}
+            type="submit"
+            disabled={!canSubmit}
+            aria-busy={sending}
+            style={{
+              width:"100%",padding:14,borderRadius:12,border:"none",color:"white",fontWeight:900,fontSize:16,
+              display:"flex",alignItems:"center",justifyContent:"center",gap:8,
+              background: sending ? "#e86a6e" : validEmail ? "#e5292f" : "#d1d5db",
+              cursor: canSubmit ? "pointer" : "not-allowed",
+            }}
           >
-            Request account deletion
+            {sending && <LoaderCircle size={18} aria-hidden="true" style={{animation:"gu-del-spin .8s linear infinite"}} />}
+            {sending ? "Sending request…" : status === "error" ? "Try again" : "Request account deletion"}
           </button>
-          <p style={{fontSize:12,color:"#9ca3af",textAlign:"center",marginTop:12,lineHeight:1.5}}>
+          <style>{"@keyframes gu-del-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion: reduce){[style*=gu-del-spin]{animation:none!important}}"}</style>
+          <p style={{fontSize:12,color:"#6b7280",textAlign:"center",marginTop:12,lineHeight:1.5}}>
             This will permanently delete your account, all snapshots, goals, and financial data. This cannot be undone.
-            You can also email <a href="mailto:support@ogbara.com.au" style={{color:"#3fa463"}}>support@ogbara.com.au</a>
+            You can also email <a href={mailto} style={{color:"#2F8F5B"}}>{SUPPORT_EMAIL}</a>
           </p>
-        </div>
+        </form>
       )}
     </div>
   );
