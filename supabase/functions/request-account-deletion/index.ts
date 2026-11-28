@@ -5,6 +5,8 @@
 //   1. records the request in public.account_deletion_requests, and
 //   2. emails support so a person actions it (Resend, same setup as
 //      send-welcome-email: RESEND_API_KEY + FROM_EMAIL).
+//   3. emails the requester a confirmation (a courtesy copy: if it fails it's
+//      logged, and the response still says ok:true with requesterEmailed:false).
 // It only answers ok:true once the support email has been accepted by Resend,
 // so the page never shows a success that didn't happen.
 //
@@ -159,5 +161,57 @@ serve(async (req) => {
     return json({ ok: false, code: "email_failed" }, 502);
   }
 
-  return json({ ok: true, recorded });
+  // 3) Courtesy confirmation to the requester. Support already has the
+  //    request, so a failure here is logged and the call still succeeds.
+  const requesterEmailed = await sendRequesterConfirmation(email);
+
+  return json({ ok: true, recorded, requesterEmailed });
 });
+
+async function sendRequesterConfirmation(email: string): Promise<boolean> {
+  const text = [
+    "Hi,",
+    "",
+    "We've received your request to delete your Grow UP account.",
+    "",
+    "We'll permanently delete your account and all its data, including your balances, goals, cash flow and history, within 30 days. We'll email you again once it's done.",
+    "",
+    `If you didn't make this request, please contact us at ${SUPPORT_EMAIL} and we'll make sure nothing is deleted.`,
+    "",
+    "Thanks for using Grow UP.",
+    "The Grow UP team",
+  ].join("\n");
+
+  const html = `
+  <div style="font-family:Inter,Arial,sans-serif;line-height:1.65;color:#101214;max-width:620px;margin:0 auto;padding:28px">
+    <h1 style="font-size:24px;letter-spacing:-0.03em;margin:0 0 18px">We've received your request</h1>
+    <p>Hi,</p>
+    <p>We've received your request to delete your Grow UP account.</p>
+    <p>We'll permanently delete your account and all its data, including your balances, goals, cash flow and history, within 30 days. We'll email you again once it's done.</p>
+    <p>If you didn't make this request, please contact us at <a href="mailto:${SUPPORT_EMAIL}" style="color:#2F8F5B;font-weight:700">${SUPPORT_EMAIL}</a> and we'll make sure nothing is deleted.</p>
+    <p>Thanks for using Grow UP.<br/>The Grow UP team</p>
+  </div>`;
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: FROM_EMAIL,
+        to: email,
+        reply_to: SUPPORT_EMAIL,
+        subject: "We've received your Grow UP account deletion request",
+        text,
+        html,
+      }),
+    });
+    if (!res.ok) {
+      console.error("request-account-deletion: requester confirmation failed", res.status, await res.text());
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("request-account-deletion: requester confirmation threw", e);
+    return false;
+  }
+}
