@@ -3,12 +3,71 @@ import { timeAgo } from "../lib/dates";
 import { createPortalSession, PRO_LIMITS } from "../config";
 import { isNativeIOS, openManageSubscriptions } from "../lib/iap";
 import { CURRENCY_OPTIONS } from "../lib/money";
-import React from "react";
-import { DownloadCloud, FileText, HelpCircle, LogOut, Moon, RotateCcw, Save, Shield, Sun, Trash2 } from "lucide-react";
-import { Card, ScreenTitle } from "../components/ui";
+import React, { useEffect, useState } from "react";
+import {
+  Bell, Cake, ChevronRight, Cloud, Coins, DownloadCloud, FileText, FlaskConical, HelpCircle, LogOut,
+  Minus, Moon, Plus, RotateCcw, Shield, Sparkles, Sun, Target, Trash2, UploadCloud,
+} from "lucide-react";
+import { ScreenTitle } from "../components/ui";
 import { useConfirm, useToast } from "../context/ToastContext";
-import { saveEmailReminderPreferences } from "./notifications";
+import { loadEmailReminderPreferences, saveEmailReminderPreferences } from "./notifications";
 import { STORAGE_KEY } from "../state/useGrowState";
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const BIRTH_YEARS = (() => {
+  const now = new Date().getFullYear();
+  return Array.from({ length: 76 }, (_, i) => now - 15 - i);
+})();
+const REMINDER_TIMING = [
+  { value: 0, label: "On the day" },
+  { value: 1, label: "1 day before" },
+  { value: 2, label: "2 days before" },
+  { value: 7, label: "1 week before" },
+];
+
+function Switch({ checked, onChange, disabled, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={`st-switch${checked ? " on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
+  );
+}
+
+function Row({ icon: Icon, tone = "neutral", title, sub, children, onClick, href, danger, chevron, stack }) {
+  const content = (
+    <>
+      {Icon && <span className={`st-tile tone-${tone}`} aria-hidden="true"><Icon size={18} /></span>}
+      <span className="st-row-text">
+        <strong>{title}</strong>
+        {sub && <small>{sub}</small>}
+      </span>
+      {children}
+      {chevron && <ChevronRight className="st-chev" size={18} aria-hidden="true" />}
+    </>
+  );
+  const cls = `st-row${danger ? " danger" : ""}${onClick || href ? " tappable" : ""}${stack ? " stack" : ""}`;
+  if (href) return <a className={cls} href={href}>{content}</a>;
+  if (onClick) return <button type="button" className={cls} onClick={onClick}>{content}</button>;
+  return <div className={cls}>{content}</div>;
+}
+
+function Group({ label, id, children, footer }) {
+  return (
+    <section className="st-group" id={id}>
+      {label && <h2 className="st-group-label">{label}</h2>}
+      <div className="st-card">{children}</div>
+      {footer && <p className="st-group-footer">{footer}</p>}
+    </section>
+  );
+}
 
 export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenuOpen, session, displayName, signOut, isDemo=false, enterDemoMode, exitDemoMode, isPro=false, showUpgrade}) {
   // Pulled from context instead of props: App's render site historically
@@ -16,209 +75,229 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
   // silently no-op (including Reset local data).
   const notify = useToast();
   const showConfirm = useConfirm();
-  const [portalLoading, setPortalLoading] = React.useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
   const currentAge = getCurrentAge(state.profile);
-  // Prefill for users who onboarded with a static age before birth month existed:
-  // approximate their birth as (this year − age), current month.
+  const signedIn = Boolean(session?.user?.email);
+
+  // The server row is the source of truth for reminders (they're on by
+  // default there), so pull it in whenever Settings opens.
+  useEffect(() => {
+    if (!isDemo && session?.user?.id) loadEmailReminderPreferences({ session, update });
+  }, [session?.user?.id, isDemo]);
+
+  // Scroll to the reminders section when arriving from an email's
+  // "turn them off" link (…/?tab=settings#email-reminders).
+  useEffect(() => {
+    if (window.location.hash === "#email-reminders") {
+      document.getElementById("email-reminders")?.scrollIntoView({ block: "start" });
+    }
+  }, []);
+
+  // Birth month/year. Users who onboarded before birth month existed only
+  // have an age, so approximate their birth year from it.
   const birthDefault = state.profile?.birth
     || (currentAge ? `${new Date().getFullYear() - currentAge}-${String(new Date().getMonth() + 1).padStart(2, "0")}` : "");
+  const [birthMonth, setBirthMonth] = useState(birthDefault.slice(5, 7));
+  const [birthYear, setBirthYear] = useState(birthDefault.slice(0, 4));
+  const setBirth = (m, y) => {
+    setBirthMonth(m); setBirthYear(y);
+    if (m && y) update({ profile: { ...(state.profile || {}), birth: `${y}-${m}`, age: null } });
+  };
+
+  const retireAge = Number(state.profile?.retirementAge) || 65;
+  const setRetire = (n) => {
+    const min = currentAge != null ? currentAge + 1 : 30;
+    update({ profile: { ...(state.profile || {}), retirementAge: Math.min(85, Math.max(min, n)) } });
+  };
+  const yearsToRetire = currentAge != null ? retireAge - currentAge : null;
+
+  const saveEmail = async (overrides, successMessage) => {
+    if (isDemo || savingEmail) return;
+    setSavingEmail(true);
+    const ok = await saveEmailReminderPreferences({ session, state, update, overrides, notify });
+    setSavingEmail(false);
+    if (ok && successMessage) notify(successMessage, "success");
+  };
+  const remindersOn = Boolean(state.emailRemindersEnabled) && signedIn;
+
+  const openBilling = async () => {
+    if (isDemo) return;
+    if (isNativeIOS()) { await openManageSubscriptions(); return; }
+    setPortalLoading(true);
+    const url = await createPortalSession(session);
+    setPortalLoading(false);
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+    else notify("Couldn't open the billing portal — please try again or contact support.", "error");
+  };
+
+  const resetLocal = async () => {
+    if (!(await showConfirm("Reset local data? This cannot be undone."))) return;
+    // Remove every app-owned key (state blob, demo flag, notification
+    // dedupe keys, etc.) while leaving the auth session intact.
+    Object.keys(localStorage)
+      .filter(key => key.startsWith("growup_"))
+      .forEach(key => localStorage.removeItem(key));
+    location.reload();
+  };
+
+  const backupAgo = state.lastBackupAt ? timeAgo(state.lastBackupAt) : null;
+
   return (
-    <div className="screen">
-      <ScreenTitle title="Settings" sub="Your account, preferences, and data." setMenuOpen={setMenuOpen} />
+    <div className="screen st-screen">
+      <ScreenTitle title="Settings" sub="Your account, reminders and data." setMenuOpen={setMenuOpen} />
 
-      {/* ── PROFILE ────────────────────────────────────────── */}
-      <div className="settings-section-label">Your Profile</div>
-
-      <Card className="settings-profile-card">
-        <div className="settings-profile-row">
-          <div className="settings-profile-avatar">{(displayName || "?")[0].toUpperCase()}</div>
-          <div>
-            <strong className="settings-profile-name">{displayName || "there"}</strong>
-            <span className="settings-profile-email">{session?.user?.email || "Not signed in"}</span>
+      {/* ── Account hero ── */}
+      <section className="st-hero">
+        <div className="st-hero-top">
+          <div className="st-avatar" aria-hidden="true">{(displayName || "?")[0].toUpperCase()}</div>
+          <div className="st-hero-id">
+            <strong>{displayName || "there"}</strong>
+            <span>{session?.user?.email || (isDemo ? "Demo mode" : "Not signed in")}</span>
           </div>
+          <span className={`st-plan${isPro ? " pro" : ""}`}>{isPro ? "✦ Pro" : "Free"}</span>
         </div>
-        <div className="settings-profile-fields">
-          <label><span className="field-row-label">Birth month &amp; year{currentAge ? <span className="field-caption"> · age {currentAge}</span> : null}</span>
-            <input type="month" defaultValue={birthDefault} max={new Date().toISOString().slice(0, 7)}
-              onChange={e => update({ profile: { ...(state.profile||{}), birth: e.target.value || null, age: null }})} />
-          </label>
-          <label><span className="field-row-label">Desired retirement age</span>
-            <input type="number" defaultValue={state.profile?.retirementAge || 65} placeholder="e.g. 65" min="40" max="99"
-              onChange={e => update({ profile: { ...(state.profile||{}), retirementAge: Number(e.target.value)||65 }})} />
-          </label>
-        </div>
-        <small className="field-caption" style={{marginTop:8,display:"block"}}>Powers your FIRE number and Wealth Timeline projections.</small>
-        <button className="settings-signout-btn" onClick={signOut}><LogOut size={16}/> Sign out</button>
-      </Card>
-
-      {/* ── PREFERENCES ────────────────────────────────────── */}
-      <div className="settings-section-label">Preferences</div>
-
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Subscription</h2>
-            <p>{isPro ? "Grow UP Pro — active" : `Free plan · ${PRO_LIMITS.accounts} accounts, ${PRO_LIMITS.goals} goals, ${PRO_LIMITS.transactions} cash flow items`}</p>
-          </div>
+        <div className="st-hero-plan">
+          <p>
+            {isPro
+              ? "Grow UP Pro is active. Thanks for backing an independent app."
+              : `Free plan · ${PRO_LIMITS.accounts} accounts, ${PRO_LIMITS.goals} goals, ${PRO_LIMITS.transactions} cash flow items`}
+          </p>
           {isPro ? (
-            <button
-              className="settings-action-btn"
-              disabled={portalLoading}
-              onClick={async () => {
-                if (isDemo) return;
-                if (isNativeIOS()) {
-                  await openManageSubscriptions();
-                  return;
-                }
-                setPortalLoading(true);
-                const url = await createPortalSession(session);
-                setPortalLoading(false);
-                if (url) {
-                  window.open(url, "_blank", "noopener,noreferrer");
-                } else {
-                  notify("Couldn't open the billing portal — please try again or contact support.", "error");
-                }
-              }}
-            >{portalLoading ? "Opening…" : "Manage"}</button>
+            <button type="button" className="st-hero-btn ghost" disabled={portalLoading || isDemo} onClick={openBilling}>
+              {portalLoading ? "Opening…" : "Manage plan"}
+            </button>
           ) : (
-            <button className="settings-action-btn primary-tint" onClick={() => showUpgrade?.("general")}>Upgrade</button>
+            <button type="button" className="st-hero-btn" onClick={() => showUpgrade?.("general")}>
+              <Sparkles size={16} aria-hidden="true" /> Try Pro free
+            </button>
           )}
         </div>
-      </Card>
+      </section>
 
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Currency</h2>
-            <p>Used across all balances and reports.</p>
-          </div>
-        </div>
-        <label>Display currency
-          <select value={state.currency || "USD"} onChange={e=>{ const currency=e.target.value; const nextState={...state,currency}; localStorage.setItem(STORAGE_KEY,JSON.stringify(nextState)); update({currency}); }}>
-            {CURRENCY_OPTIONS.map(([code, name, symbol]) => (
-              <option key={code} value={code}>{symbol} {name} ({code})</option>
-            ))}
+      {/* ── Reminders ── */}
+      <Group
+        label="Reminders"
+        id="email-reminders"
+        footer={signedIn
+          ? "At most one email a day, and only when a recurring payment is coming up."
+          : "Sign in to get reminder emails."}
+      >
+        <Row icon={Bell} tone="green" title="Reminder emails"
+          sub={signedIn ? (remindersOn ? `On · ${session.user.email}` : "Off") : "Sign in to turn on"}>
+          <Switch
+            label="Reminder emails"
+            checked={remindersOn}
+            disabled={!signedIn || isDemo || savingEmail}
+            onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Reminder emails are on." : "Reminder emails are off.")}
+          />
+        </Row>
+        {remindersOn && (
+          <>
+            <Row title="Remind me" sub="Before a bill or payday">
+              <select
+                className="st-select"
+                aria-label="When to remind me"
+                value={state.emailReminderDays ?? 1}
+                disabled={savingEmail}
+                onChange={e => saveEmail({ emailReminderDays: Number(e.target.value) })}
+              >
+                {REMINDER_TIMING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </Row>
+            <Row title="Include goal progress" sub="A quick snapshot of your goals in each email">
+              <Switch
+                label="Include goal progress"
+                checked={state.emailGoalReminders !== false}
+                disabled={savingEmail}
+                onChange={(next) => saveEmail({ emailGoalReminders: next })}
+              />
+            </Row>
+          </>
+        )}
+      </Group>
+
+      {/* ── About you ── */}
+      <Group label="About you" footer="Used for your FIRE number and Wealth Timeline projections.">
+        <Row icon={Cake} tone="gold" title="Born" sub={currentAge != null ? `Age ${currentAge}` : null}>
+          <span className="st-pair">
+            <select className="st-select" aria-label="Birth month" value={birthMonth} onChange={e => setBirth(e.target.value, birthYear)}>
+              <option value="">Month</option>
+              {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
+            </select>
+            <select className="st-select" aria-label="Birth year" value={birthYear} onChange={e => setBirth(birthMonth, e.target.value)}>
+              <option value="">Year</option>
+              {BIRTH_YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
+            </select>
+          </span>
+        </Row>
+        <Row icon={Target} tone="blue" title="Retire at"
+          sub={yearsToRetire != null && yearsToRetire > 0 ? `In ${yearsToRetire} years` : "Your target age"}>
+          <span className="st-stepper" role="group" aria-label="Retirement age">
+            <button type="button" aria-label="Retire earlier" onClick={() => setRetire(retireAge - 1)}><Minus size={15} /></button>
+            <strong aria-live="polite">{retireAge}</strong>
+            <button type="button" aria-label="Retire later" onClick={() => setRetire(retireAge + 1)}><Plus size={15} /></button>
+          </span>
+        </Row>
+      </Group>
+
+      {/* ── Preferences ── */}
+      <Group label="Preferences">
+        <Row icon={Coins} tone="green" title="Currency" sub="For all balances and reports">
+          <select
+            className="st-select"
+            aria-label="Display currency"
+            value={state.currency || "USD"}
+            onChange={e => {
+              const currency = e.target.value;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, currency }));
+              update({ currency });
+            }}
+          >
+            {CURRENCY_OPTIONS.map(([code]) => <option key={code} value={code}>{code}</option>)}
           </select>
-        </label>
-      </Card>
+        </Row>
+        <Row icon={state.theme === "dark" ? Moon : Sun} tone="purple" title="Appearance">
+          <span className="st-segment" role="group" aria-label="Theme">
+            <button type="button" className={state.theme !== "dark" ? "active" : ""} aria-pressed={state.theme !== "dark"} onClick={() => update({ theme: "light" })}>Light</button>
+            <button type="button" className={state.theme === "dark" ? "active" : ""} aria-pressed={state.theme === "dark"} onClick={() => update({ theme: "dark" })}>Dark</button>
+          </span>
+        </Row>
+      </Group>
 
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Appearance</h2>
-            <p>Light or dark — your call.</p>
-          </div>
-          <div className="theme-segment" role="group" aria-label="Theme">
-            <button
-              type="button"
-              className={state.theme !== "dark" ? "active" : ""}
-              aria-pressed={state.theme !== "dark"}
-              onClick={() => update({ theme: "light" })}
-            ><Sun size={14}/> Light</button>
-            <button
-              type="button"
-              className={state.theme === "dark" ? "active" : ""}
-              aria-pressed={state.theme === "dark"}
-              onClick={() => update({ theme: "dark" })}
-            ><Moon size={14}/> Dark</button>
-          </div>
-        </div>
-      </Card>
+      {/* ── Your data ── */}
+      <Group label="Your data" footer="Grow UP backs up automatically as you make changes.">
+        <Row icon={Cloud} tone="blue" title="Cloud backup" sub={backupAgo ? `Last backed up ${backupAgo}` : "No backup from this device yet"} stack>
+          <span className="st-actions">
+            <button type="button" className="st-pill" disabled={isDemo} onClick={saveSnapshot}><UploadCloud size={15} aria-hidden="true" />Back up</button>
+            <button type="button" className="st-pill" disabled={isDemo} onClick={restoreSnapshot} aria-label="Restore from cloud backup"><DownloadCloud size={15} aria-hidden="true" />Restore</button>
+          </span>
+        </Row>
+        <Row icon={FlaskConical} tone="purple" title={isDemo ? "Exit preview" : "Preview with sample data"}
+          sub={isDemo ? "You're looking at sample data" : "Explore without touching your data"}
+          onClick={isDemo ? exitDemoMode : enterDemoMode} chevron />
+      </Group>
 
-      <Card>
-        <h2>Email Reminders</h2>
-        <p>Get an email when a recurring transaction is coming up, with an optional snapshot of your goal progress.</p>
-        <div className="email-reminder-card">
-          <div className="email-reminder-main">
-            <div>
-              <strong>{state.emailRemindersEnabled ? "Enabled" : "Off"}</strong>
-              <span>{session?.user?.email || "Sign in to enable"}</span>
-            </div>
-            <button type="button" className={state.emailRemindersEnabled ? "secondary" : "primary"} onClick={async()=>{ const next=!state.emailRemindersEnabled; const saved=await saveEmailReminderPreferences({session,state,update,overrides:{emailRemindersEnabled:next},notify}); if(saved&&next) notify("Email reminders enabled.","success"); }}>
-              {state.emailRemindersEnabled ? "Turn off" : "Enable"}
-            </button>
-          </div>
-          <div className="email-reminder-controls">
-            <div className="email-reminder-grid">
-              <label><span>Transaction reminder</span>
-                <select value={state.emailReminderDays??1} onChange={async e=>{ await saveEmailReminderPreferences({session,state,update,overrides:{emailRemindersEnabled:true,emailReminderDays:Number(e.target.value)},notify}); }}>
-                  <option value={0}>Due day</option><option value={1}>1 day before</option><option value={2}>2 days before</option><option value={7}>1 week before</option>
-                </select>
-              </label>
-            </div>
-            <div className="email-reminder-toggles">
-              <button type="button" className={state.emailGoalReminders?"active":""} onClick={async()=>{ await saveEmailReminderPreferences({session,state,update,overrides:{emailRemindersEnabled:true,emailGoalReminders:!state.emailGoalReminders}}); }}><span>{state.emailGoalReminders?"✓":"○"}</span>Include goal snapshot</button>
-            </div>
-          </div>
-          <small className="field-caption">One email per day at most — only sent when a recurring transaction is actually due within your reminder window.</small>
-        </div>
-      </Card>
+      {/* ── Help & legal ── */}
+      <Group label="Help & legal">
+        <Row icon={HelpCircle} title="Help & support" href="/support" chevron />
+        <Row icon={Shield} title="Privacy policy" href="/privacy" chevron />
+        <Row icon={FileText} title="Terms of service" href="/terms" chevron />
+      </Group>
 
-      {/* ── DATA & PRIVACY ─────────────────────────────────── */}
-      <div className="settings-section-label">Data & Privacy</div>
+      {session && !isDemo && (
+        <Group>
+          <Row icon={LogOut} title="Sign out" onClick={signOut} />
+        </Group>
+      )}
 
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Cloud Backup</h2>
-            <p>Backs up automatically as you make changes.</p>
-          </div>
-        </div>
-        <small className="field-caption" style={{display:"block",marginBottom:8}}>
-          {state.lastBackupAt && timeAgo(state.lastBackupAt)
-            ? `Last backed up ${timeAgo(state.lastBackupAt)}.`
-            : "No cloud backup from this device yet."}
-        </small>
-        <div className="settings-action-row">
-          <button className="settings-action-btn primary-tint" disabled={isDemo} onClick={saveSnapshot}><Save size={16}/> Back up now</button>
-          <button className="settings-action-btn" disabled={isDemo} onClick={restoreSnapshot}><DownloadCloud size={16}/> Restore</button>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Preview Mode</h2>
-            <p>Explore Grow UP with sample data.</p>
-          </div>
-          <button className={`settings-action-btn ${isDemo ? "danger-tint" : "secondary-tint"}`} onClick={isDemo ? exitDemoMode : enterDemoMode}>
-            {isDemo ? "Exit preview" : "Enter preview"}
-          </button>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="settings-row-head">
-          <div>
-            <h2>Legal</h2>
-          </div>
-        </div>
-        <div className="settings-legal-row">
-          <a href="/privacy"><Shield size={14}/> Privacy Policy</a>
-          <a href="/terms"><FileText size={14}/> Terms of Service</a>
-          <a href="/support"><HelpCircle size={14}/> Help &amp; Support</a>
-        </div>
-      </Card>
-
-      <Card className="settings-danger-card">
-        <h2>Danger Zone</h2>
-        <p>Permanently wipe all local data. This cannot be undone.</p>
-        <button className="settings-danger-btn" disabled={isDemo} onClick={async()=>{ if(await showConfirm("Reset local data? This cannot be undone.")) {
-          // Remove every app-owned key (state blob, demo flag, notification
-          // dedupe keys, etc.) while leaving the auth session intact.
-          Object.keys(localStorage)
-            .filter(key => key.startsWith("growup_"))
-            .forEach(key => localStorage.removeItem(key));
-          location.reload();
-        }}}>
-          <RotateCcw size={16}/> Reset local data
-        </button>
-
-        <p style={{marginTop:20}}>Permanently delete your Grow UP account and all associated data.</p>
-        <button className="settings-danger-btn" disabled={isDemo} onClick={()=>{ window.location.href = "/delete-account"; }}>
-          <Trash2 size={16}/> Delete account
-        </button>
-      </Card>
+      {/* ── Danger zone ── */}
+      <Group label="Danger zone" footer="These can't be undone.">
+        <Row icon={RotateCcw} tone="red" title="Reset data on this device" sub="Your cloud backup is kept"
+          danger onClick={isDemo ? undefined : resetLocal} />
+        <Row icon={Trash2} tone="red" title="Delete account" sub="Removes your account and all data"
+          danger onClick={isDemo ? undefined : () => { window.location.href = "/delete-account"; }} />
+      </Group>
 
       <footer className="settings-footer">
         Grow UP by <a href="https://ogbara.com.au" target="_blank" rel="noopener">Ogbara</a>
@@ -226,4 +305,3 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
     </div>
   );
 }
-

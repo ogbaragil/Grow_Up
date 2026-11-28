@@ -54,7 +54,11 @@ export function App() {
   const authIntent = new URLSearchParams(window.location.search).get("auth");
 
   const [state, setState] = useGrowState();
-  const [tab, setTab] = useState("overview");
+  // "?tab=settings" (used by the "turn off reminders" link in emails) opens a tab directly.
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    return ["overview", "assets", "cash", "goals", "settings"].includes(requested) ? requested : "overview";
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const [historyMetric, setHistoryMetric] = useState(null);

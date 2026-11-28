@@ -133,7 +133,7 @@ export function safeId() {
 export const EMPTY_STATE = {
   firstName: "",
   theme: "light",
-  emailRemindersEnabled: false,
+  emailRemindersEnabled: true, // on by default; the server row is the source of truth
   emailReminderDays: 1,
   monthlyBalanceReminderDay: 28,
   emailGoalReminders: true,

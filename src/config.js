@@ -22,7 +22,6 @@ export const PRO_FEATURES = [
   "Grow UP Insights",
   "Compound Wealth calculator",
   "FIRE financial independence goal",
-  "Email & push reminders",
   "CSV export",
 ];
 

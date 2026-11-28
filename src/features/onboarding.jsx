@@ -1,7 +1,7 @@
 import { getCurrentAge } from "../lib/user";
 import { CURRENCY_OPTIONS, currencySign, money } from "../lib/money";
 import React, { useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, CreditCard, Flame, House, Minus, PiggyBank, Plus, ShieldCheck, Target, TrendingUp, Wallet, X, Zap } from "lucide-react";
+import { ArrowRight, Bell, Check, ChevronLeft, CreditCard, Flame, House, Minus, PiggyBank, Plus, ShieldCheck, Target, TrendingUp, Wallet, X, Zap } from "lucide-react";
 import { safeId } from "../state/normalize";
 import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
@@ -538,6 +538,7 @@ export function OnboardingWizard({ state, setState, onComplete }) {
         </div>
       </div>
       {hasAnything && <p className="ob-footnote">*A projection, not a promise. Try other scenarios in the Compound calculator.</p>}
+      <p className="ob-note"><Bell size={16} aria-hidden="true" />We'll email you a heads-up before bills and paydays, with your goal progress. You can turn this off in Settings.</p>
     </WizardScreen>
   );
 }
