@@ -260,7 +260,7 @@ function signedCompact(n) {
   return `${v > 0 ? "+" : "−"}${shortMoney(Math.abs(v))}`;
 }
 
-export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, setEditor, readOnly = false, showUpgrade }) {
+export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, setEditor, readOnly = false, showUpgrade, target = null }) {
   const sign = currencySign(state.currency);
   const age = getCurrentAge(state.profile);
   const retireAge = Number(state.profile?.retirementAge) || 65;
@@ -439,6 +439,17 @@ export function CompoundWealthPage({ setCompoundOpen, state, setState, totals, s
             <path d={spark.line} fill="none" stroke="#6FD39C" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
           </svg>
         </div>
+        {target > 0 && (() => {
+          const hit = rows.find((r) => r.value >= target);
+          return (
+            <div className="cx-target" role="status">
+              <Flag size={15} aria-hidden="true" />
+              <span>{hit
+                ? `This plan reaches ${shortMoney(target)} in ${hit.year}${hit.age != null ? `, at age ${hit.age}` : ""}.`
+                : `This plan doesn't reach ${shortMoney(target)} in ${view.years} years. Try a what-if below.`}</span>
+            </div>
+          );
+        })()}
         <div className="cx-hero-stats">
           <div><small>You put in</small><strong>{compactMoney(totalContributions)}</strong></div>
           <div><small>Growth adds</small><strong className="grow">{compactMoney(totalGrowth)}</strong></div>

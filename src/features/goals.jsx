@@ -268,7 +268,7 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
           <h2 className="goal-v2-name">{g.name}</h2>
           <div className="goal-v2-status-row">
             <span className={`goal-v2-status ${status.kind}`}><AppIcon icon={status.icon} size={12} strokeWidth={2.6} /> {status.label}</span>
-            {forecast.label !== "Need more history" && (
+            {forecast.kind !== "neutral" && (
               <span className="goal-v2-eta">→ {forecast.label}</span>
             )}
           </div>

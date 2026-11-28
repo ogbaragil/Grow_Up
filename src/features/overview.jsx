@@ -405,7 +405,7 @@ export function MinimalOverview({ state, totals, setMenuOpen, setHistoryMetric, 
                 <p>{smartGoal?.modeLabel || "Your goal"}</p>
                 <h2>{primaryGoal.name}</h2>
                 <div className="overview-goal-status-row">
-                  {goalForecast?.label && goalForecast.label !== "Need more history" && (
+                  {goalForecast?.label && goalForecast.kind !== "neutral" && (
                     <span className="overview-goal-eta">→ {goalForecast.label}</span>
                   )}
                 </div>

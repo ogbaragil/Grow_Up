@@ -1,12 +1,13 @@
 import { historyRows } from "../lib/history";
 import { useScrollLock } from "../hooks/useScrollLock";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, X, ArrowLeft, ArrowRight, CircleDot } from "lucide-react";
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
+import { LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
+import { getCurrentAge } from "../lib/user";
 import { Goals } from "./goals";
 import { shortMonthLabel } from "../lib/dates";
 import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalTypeLabel, goalValueForSnapshot, refineDebtPayoffCalcWithHistory } from "../lib/goals";
-import { buildWealthTimelineItems, computeTotals, getProfileMonthlyExpenses, latestDashboardState, timelineScenarioSummary } from "../lib/insights";
+import { buildWealthTimelineItems, computeTotals, getProfileMonthlyExpenses, latestDashboardState, timelineMonthsTo, timelineScenarioSummary } from "../lib/insights";
 import { money, signedMoney } from "../lib/money";
 import { AppIcon } from "../components/AppIcon";
 
@@ -39,7 +40,41 @@ export function WealthTimelineBriefCard({ state, openTimeline, isPro = true, ski
 }
 
 
-export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onOpenCompound }) {
+// Measures a container's width (and keeps it current), so charts inside an
+// animating sheet are drawn at their real width rather than mid-animation.
+function useWidth() {
+  const ref = useRef(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => setW(Math.round(el.getBoundingClientRect().width));
+    read();
+    const t = setTimeout(read, 260);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    return () => { clearTimeout(t); ro?.disconnect(); };
+  }, []);
+  return [ref, w];
+}
+
+function NetWorthHistoryChart({ data }) {
+  const [ref, w] = useWidth();
+  return (
+    <div ref={ref} style={{height:200,marginBottom:16}}>
+      {w > 0 && (
+        <LineChart width={w} height={200} data={data}>
+          <XAxis dataKey="m" tick={{fontSize:11}} axisLine={false} tickLine={false} interval="preserveStartEnd"/>
+          <YAxis hide domain={["dataMin", "dataMax"]}/>
+          <Tooltip formatter={v => money(v)}/>
+          <Line type="monotone" dataKey="net" stroke="var(--green)" strokeWidth={3} dot={false} isAnimationActive={false}/>
+        </LineChart>
+      )}
+    </div>
+  );
+}
+
+export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onOpenCompound, onCreateFireGoal }) {
   if (!item) return null;
   const totals = computeTotals(latestDashboardState(state));
   const accounts = getAccountsForSelectedMonth(latestDashboardState(state));
@@ -52,17 +87,8 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
     return (
       <TimelineDrawerShell title="Net worth history" icon="●" tone={item.tone} onClose={onClose}>
         {chartData.length >= 2 ? (
-          <div style={{height:200,marginBottom:16}}>
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={chartData}>
-                <XAxis dataKey="m" tick={{fontSize:11}} axisLine={false} tickLine={false}/>
-                <YAxis hide/>
-                <Tooltip formatter={v => money(v)}/>
-                <Line type="monotone" dataKey="net" stroke="var(--green)" strokeWidth={3} dot={false}/>
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        ) : <p className="muted tl-drawer-empty">Save 2+ monthly snapshots to see your trend.</p>}
+          <NetWorthHistoryChart data={chartData} />
+        ) : <p className="muted tl-drawer-empty">Add next month's balances to see your trend.</p>}
         <div className="tl-drawer-stats tl-mom-scroll">
           {rows.map((r,i,arr) => {
             const prev = arr[i+1]; // arr[i+1] is older since rows is newest-first
@@ -145,23 +171,13 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
     const remaining = target ? Math.max(0, target - netWorth) : 0;
 
     // Compute dates for all 3 scenarios
+    // Same pace and maths as the list, so the drawer never disagrees with its row.
     const scenarioDates = ["conservative","balanced","aggressive"].map(sc => {
-      const cfg = { conservative:{multiplier:.65,annualReturn:.035}, balanced:{multiplier:1,annualReturn:.055}, aggressive:{multiplier:1.35,annualReturn:.075} }[sc];
-      const history = historyRows(latestDashboardState(state)).slice().sort((a,b)=>a.key.localeCompare(b.key)).filter(r=>Number.isFinite(Number(r.net)));
-      const growths = history.slice(-6).map((r,i,arr)=> i ? Number(r.net||0)-Number(arr[i-1].net||0) : null).filter(v=>Number.isFinite(v));
-      const avgGrowth = growths.length ? growths.reduce((s,v)=>s+v,0)/growths.length : 0;
-      const monthlyAdd = growths.length >= 2 ? avgGrowth * cfg.multiplier : null;
-      if (!monthlyAdd || !target) return { sc, label: "Need more history" };
-      const monthlyReturn = Math.pow(1 + cfg.annualReturn, 1/12) - 1;
-      let projected = netWorth;
-      for (let m=1; m<=720; m++) {
-        projected = (projected * (1 + monthlyReturn)) + monthlyAdd;
-        if (projected >= target) {
-          const d = new Date(new Date().getFullYear(), new Date().getMonth() + m, 1);
-          return { sc, label: d.toLocaleDateString("en-AU", {month:"short",year:"numeric"}) };
-        }
-      }
-      return { sc, label: "Beyond 60 years" };
+      if (!target) return { sc, label: "—" };
+      const m = timelineMonthsTo(state, target, sc);
+      if (m === null) return { sc, label: "Needs more data" };
+      const d = new Date(new Date().getFullYear(), new Date().getMonth() + m, 1);
+      return { sc, label: d.toLocaleDateString("en-AU", {month:"short",year:"numeric"}) };
     });
 
     return (
@@ -181,7 +197,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
           ))}
         </div>
         <div className="tl-drawer-actions">
-          <button className="primary" onClick={() => { onOpenCompound(target); onClose(); }}>Open Compound Calculator →</button>
+          <button className="primary" onClick={() => { onOpenCompound(target); onClose(); }}>See {money(target)} in Compound Wealth →</button>
         </div>
       </TimelineDrawerShell>
     );
@@ -240,7 +256,8 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
     const monthlyExpenses = getProfileMonthlyExpenses(state, totals);
     const annualExpenses = monthlyExpenses * 12;
     const fireTarget = Math.round(annualExpenses * 25);
-    const age = Number(profile.age || 35);
+    const knownAge = getCurrentAge(profile);
+    const age = knownAge || 35;
     const retirementAge = Number(profile.retirementAge || 65);
     const yearsToRetirement = Math.max(1, retirementAge - age);
     const coastFireTarget = Math.round(fireTarget / Math.pow(1.05, yearsToRetirement));
@@ -263,7 +280,7 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
           {isCoast ? (
             <>
               <div className="tl-drawer-stat-row"><span>Coast FIRE number</span><strong>{money(coastFireTarget)}</strong></div>
-              <div className="tl-drawer-stat-row"><span>Based on age</span><strong>{age} → {retirementAge}</strong></div>
+              <div className="tl-drawer-stat-row"><span>{knownAge ? "Based on age" : "Assumed age (add your birth date in Settings)"}</span><strong>{age} → {retirementAge}</strong></div>
               <div className="tl-drawer-stat-row"><span>Assumes 5% real return</span><strong></strong></div>
               <div className="tl-drawer-stat-row"><span>Full FIRE number</span><strong>{money(fireTarget)}</strong></div>
             </>
@@ -279,12 +296,12 @@ export function TimelineDrawer({ item, state, scenario, onClose, onEditGoal, onO
         </div>
         <div className="tl-drawer-actions">
           {!fireGoalExists && (
-            <button className="primary" onClick={() => { onEditGoal({ goalType:"fire", target: fireTarget }); onClose(); }}>
-              Go to Goals — create FIRE goal →
+            <button className="primary" onClick={() => { onCreateFireGoal(fireTarget); onClose(); }}>
+              Make FIRE a goal ({money(fireTarget)}) →
             </button>
           )}
           <button className={fireGoalExists ? "primary" : "ghost"} onClick={() => { onOpenCompound(target); onClose(); }}>
-            Open Compound Calculator →
+            See {money(target)} in Compound Wealth →
           </button>
         </div>
       </TimelineDrawerShell>
@@ -302,7 +319,7 @@ export function TimelineDrawerShell({ children, title, icon, tone, onClose }) {
         <div className="tl-drawer-head">
           <span className="tl-drawer-icon"><AppIcon icon={icon} /></span>
           <h2>{title}</h2>
-          <button className="tl-drawer-close" onClick={onClose}><X size={20}/></button>
+          <button type="button" className="tl-drawer-close" onClick={onClose} aria-label="Close"><X size={20}/></button>
         </div>
         <div className="tl-drawer-body">{children}</div>
       </div>
@@ -310,7 +327,7 @@ export function TimelineDrawerShell({ children, title, icon, tone, onClose }) {
   );
 }
 
-export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOpen, setCompoundOpen, setTab }) {
+export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOpen, setCompoundOpen, openCompoundFor, setEditor, setTab }) {
   const [scenario, setScenario] = useState("balanced");
   const [activeItem, setActiveItem] = useState(null);
   const items = useMemo(() => buildWealthTimelineItems(state, scenario), [state, scenario]);
@@ -323,11 +340,23 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
     if (setTab) setTab("goals");
   };
 
-  const handleOpenCompound = () => {
+  const handleOpenCompound = (target) => {
     setActiveItem(null);
     setTimelineOpen(false);
-    if (setCompoundOpen) setCompoundOpen(true);
+    if (openCompoundFor) openCompoundFor(target);
+    else if (setCompoundOpen) setCompoundOpen(true);
   };
+
+  // Opens the goal editor already filled in; falls back to the Goals tab
+  // where the editor isn't available (demo mode).
+  const handleCreateFireGoal = (target) => {
+    setActiveItem(null);
+    if (!setEditor) { handleEditGoal(); return; }
+    setEditor({ type:"goal", prefilled:true, item:{ name:"Financial independence", icon:"🔥", goalType:"fire", account:"Financial Independence", target, color:"gold" } });
+  };
+
+  const paceLabel = summary.paceSource === "planned" ? "Planned saving" : "Recent pace";
+  const nextProjected = summary.nextProjected;
 
   return (
     <div className="screen wealth-timeline-page">
@@ -347,8 +376,8 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
         <p>{summary.next ? `Next up: ${summary.next.title}` : "Add goals to project your next milestones."}</p>
 
         <div className="timeline-projection-stats">
-          <div><small>Recent pace</small><strong>{money(summary.avgGrowth)}/mo</strong></div>
-          <div><small>Timeline points</small><strong>{summary.count}</strong></div>
+          <div><small>{paceLabel}</small><strong>{summary.avgGrowth === null ? "Needs data" : `${money(summary.avgGrowth)}/mo`}</strong></div>
+          <div><small>Next milestone · {scenarioLabel.toLowerCase()}</small><strong>{nextProjected ? `${nextProjected.title} · ${nextProjected.label.replace(/^(\w+) (\d{4})$/, (m, mo, y) => `${mo.slice(0,3)} ${y}`)}` : "—"}</strong></div>
         </div>
       </section>
 
@@ -360,12 +389,22 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
         ))}
       </div>
 
+      <p className="timeline-scenario-note">
+        {summary.paceSource === "planned"
+          ? `Based on your planned ${money(summary.avgGrowth)}/mo surplus until you have three months of balances. `
+          : summary.paceSource === "none" ? "Add your income and costs, or next month's balances, to see dates. " : ""}
+        The scenario changes milestone and debt dates. Goal dates follow each goal's own progress.
+      </p>
+
       <section className="wealth-timeline-list">
         {items.map((item, index) => (
           <article
             className={`timeline-item ${item.tone} tappable`}
             key={`${item.title}-${index}`}
+            role="button"
+            tabIndex={0}
             onClick={() => setActiveItem(item)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveItem(item); } }}
           >
             <div className="timeline-node"><span><AppIcon icon={item.icon} /></span></div>
             <div className="timeline-content">
@@ -386,6 +425,7 @@ export function WealthTimelinePage({ state, setState, setMenuOpen, setTimelineOp
           onClose={() => setActiveItem(null)}
           onEditGoal={handleEditGoal}
           onOpenCompound={handleOpenCompound}
+          onCreateFireGoal={handleCreateFireGoal}
         />
       )}
     </div>
