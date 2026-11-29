@@ -124,7 +124,9 @@ serve(async (req) => {
     `Account: ${accountLine}`,
     `Recorded in account_deletion_requests: ${recorded ? "yes" : "NO (insert failed, see function logs)"}`,
     "",
-    "Please delete the account and all its data within 30 days, then confirm to the user.",
+    "What to do:",
+    "1. Delete the account and all its data within 30 days.",
+    `2. Then call send-deletion-confirmation for ${email} to confirm to the user.`,
   ].join("\n");
 
   const html = `
@@ -136,7 +138,12 @@ serve(async (req) => {
       <tr><td style="padding:4px 14px 4px 0;color:#6D706F">Account</td><td>${esc(accountLine)}</td></tr>
       <tr><td style="padding:4px 14px 4px 0;color:#6D706F">Recorded</td><td>${recorded ? "Yes" : "<strong>No</strong>, the insert failed (see function logs)"}</td></tr>
     </table>
-    <p style="margin-top:18px">Please delete the account and all its data within 30 days, then confirm to the user. Reply to this email to reach them.</p>
+    <p style="margin:18px 0 6px"><strong>What to do</strong></p>
+    <ol style="margin:0;padding-left:22px">
+      <li>Delete the account and all its data within 30 days.</li>
+      <li>Then call <code>send-deletion-confirmation</code> for ${esc(email)} to confirm to the user.</li>
+    </ol>
+    <p style="margin-top:14px">Reply to this email to reach them.</p>
   </div>`;
 
   try {
