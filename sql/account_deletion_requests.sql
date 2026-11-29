@@ -18,3 +18,8 @@ alter table public.account_deletion_requests enable row level security;
 -- If an older "anyone can insert" policy exists, it can be dropped once the
 -- new page is live, e.g.:
 --   drop policy if exists "<policy name>" on public.account_deletion_requests;
+
+-- When the "your account has been deleted" email went out (set by the
+-- send-deletion-confirmation edge function). Null = not confirmed yet.
+alter table public.account_deletion_requests
+  add column if not exists confirmation_sent_at timestamptz;
