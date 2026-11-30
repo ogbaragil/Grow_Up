@@ -1,6 +1,23 @@
 import React, { useState } from "react";
 import { Eye, EyeOff, Info, Lock, Mail, ShieldCheck } from "lucide-react";
-import { supabase, setKeepSignedIn } from "../supabaseClient";
+import { supabase, setKeepSignedIn, AUTH_LINK_ERROR, AUTH_REDIRECT_URL } from "../supabaseClient";
+
+// Password inputs must reach Supabase exactly as typed. When "Show password"
+// turns a field into type="text", phone keyboards treat it as ordinary text:
+// they capitalise the first letter, autocorrect words and add predictive
+// text. The account would then be created with a password the person never
+// meant, and every later sign-in fails with "doesn't match".
+const EXACT_TEXT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false };
+
+// Plain words for an emailed link that came back with an error.
+function linkErrorMessage(linkError) {
+  if (!linkError) return null;
+  const code = linkError.code;
+  const desc = String(linkError.description || "").toLowerCase();
+  if (code === "otp_expired" || desc.includes("expired") || desc.includes("invalid"))
+    return "That email link has expired or was already used. Some email apps open links to check them, which uses them up. Enter your email and tap Resend confirmation email, or use Forgot password.";
+  return "That email link didn't work. Enter your email and tap Resend confirmation email, or use Forgot password.";
+}
 
 // Detect when running inside the iOS App Store wrapper (PWABuilder WKWebView).
 // Apple and Google block their OAuth sign-in pages inside embedded web views
@@ -71,17 +88,26 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [appleBusy, setAppleBusy] = useState(false);
-  const [message, setMessage] = useState(null); // { text, type: "error" | "success" | "info" }
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState(() => {
+    const text = linkErrorMessage(AUTH_LINK_ERROR);
+    return text ? { text, type: "error" } : null;
+  }); // { text, type: "error" | "success" | "info" }
+  const [showResend, setShowResend] = useState(Boolean(AUTH_LINK_ERROR));
+  const [resendBusy, setResendBusy] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
 
   const emailInvalid = email.trim() !== "" && !isValidEmail(email);
   const showEmailError = emailInvalid && emailTouched;
-  const canSubmit = email.trim() && password.length >= 6;
+  const confirmMismatch = mode === "signUp" && confirmPassword !== "" && confirmPassword !== password;
+  const canSubmit = email.trim() && password.length >= 6 && (mode !== "signUp" || confirmPassword !== "");
   const say = (text, type = "info") => setMessage(text ? { text, type } : null);
+  const switchMode = (next) => { setMode(next); setConfirmPassword(""); setShowResend(false); say(null); };
 
   const submit = async (event) => {
     event.preventDefault();
     say(null);
+    setShowResend(false);
 
     if (!supabase) {
       say("We're having trouble connecting right now. Please try again shortly.", "error");
@@ -95,7 +121,14 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
     }
 
     if (!canSubmit) {
-      say("Enter an email and a password with at least 6 characters.", "error");
+      say(mode === "signUp"
+        ? "Enter your email, a password with at least 6 characters, and the same password again."
+        : "Enter an email and a password with at least 6 characters.", "error");
+      return;
+    }
+
+    if (mode === "signUp" && confirmPassword !== password) {
+      say("The two passwords don't match. Type the same password in both boxes.", "error");
       return;
     }
 
@@ -107,7 +140,10 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: firstName.trim() ? { first_name: firstName.trim() } : {} }
+          options: {
+            data: firstName.trim() ? { first_name: firstName.trim() } : {},
+            emailRedirectTo: AUTH_REDIRECT_URL
+          }
         });
 
         if (error) throw error;
@@ -117,8 +153,22 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
           return;
         }
 
-        say(`Check your inbox — we've sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in here.`, "success");
+        // Supabase answers a sign-up for an email that already has an account
+        // with a look-alike success (no identities) and sends nothing, so it
+        // can't be used to discover who has an account. Without this check we
+        // told people "check your inbox" and they believed they had just set
+        // a new password, which they had not.
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode("signIn");
+          setConfirmPassword("");
+          say("There's already an account with this email. Nothing about it was changed. Sign in, or tap Forgot password to choose a new password.", "info");
+          return;
+        }
+
+        say(`Check your inbox — we've sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in here with the password you just chose.`, "success");
         setMode("signIn");
+        setConfirmPassword("");
+        setShowResend(true);
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -128,10 +178,31 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
         if (error) throw error;
       }
     } catch (error) {
+      const code = String(error?.code || "").toLowerCase();
+      const raw = String(error?.message || "").toLowerCase();
+      if (code === "email_not_confirmed" || raw.includes("email not confirmed")) setShowResend(true);
       say(friendlyAuthError(error, mode === "signUp" ? "We couldn't create your account. Please try again." : "We couldn't sign you in. Please try again."), "error");
     } finally {
       setBusy(false);
     }
+  };
+
+  const resendConfirmation = async () => {
+    if (!supabase) return;
+    if (!isValidEmail(email)) {
+      setEmailTouched(true);
+      say("Enter the email you signed up with, then tap Resend confirmation email.", "error");
+      return;
+    }
+    setResendBusy(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: AUTH_REDIRECT_URL }
+    });
+    setResendBusy(false);
+    if (error) say(friendlyAuthError(error, "We couldn't resend the email. Please try again."), "error");
+    else say(`If ${email.trim()} is waiting to be confirmed, a new link is on its way. Open the newest email, then sign in here.`, "success");
   };
 
   const signInWithGoogle = async () => {
@@ -200,7 +271,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin
+      redirectTo: AUTH_REDIRECT_URL
     });
 
     if (error) say(friendlyAuthError(error, "We couldn't send the reset email. Please try again."), "error");
@@ -226,8 +297,8 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
             : "Free to start — see your complete financial picture in minutes."}</p>
 
           <div className="auth-tabs">
-            <button className={mode === "signIn" ? "active" : ""} onClick={()=>{setMode("signIn"); say(null);}}>Sign in</button>
-            <button className={mode === "signUp" ? "active" : ""} onClick={()=>{setMode("signUp"); say(null);}}>Create account</button>
+            <button className={mode === "signIn" ? "active" : ""} onClick={()=>switchMode("signIn")}>Sign in</button>
+            <button className={mode === "signUp" ? "active" : ""} onClick={()=>switchMode("signUp")}>Create account</button>
           </div>
 
           {!IS_IOS_APP_WRAPPER && (
@@ -259,7 +330,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
               <div className="auth-field">
                 <Mail className="auth-field-icon" size={18} />
                 <input type="email" value={email} onChange={e=>setEmail(e.target.value)} onBlur={() => setEmailTouched(true)}
-                  placeholder="you@example.com" autoComplete="email" inputMode="email"
+                  placeholder="you@example.com" autoComplete="email" inputMode="email" {...EXACT_TEXT}
                   aria-invalid={showEmailError || undefined} aria-describedby={showEmailError ? "auth-email-error" : undefined} />
               </div>
               {showEmailError && <span id="auth-email-error" className="auth-field-error" role="alert" style={{ display: "block", marginTop: 6, fontSize: 13, fontWeight: 700, color: "#B4361F" }}>That doesn't look like an email address. Check for typos, like a missing @ or .com.</span>}
@@ -275,6 +346,7 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
                   onChange={e=>setPassword(e.target.value)}
                   placeholder={mode === "signIn" ? "Your password" : "Minimum 6 characters"}
                   autoComplete={mode === "signIn" ? "current-password" : "new-password"}
+                  {...EXACT_TEXT}
                 />
                 <button
                   type="button"
@@ -284,6 +356,26 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
                 >{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
               </div>
             </label>
+
+            {mode === "signUp" && (
+              <label>
+                Confirm password
+                <div className="auth-field password-wrap">
+                  <Lock className="auth-field-icon" size={18} />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={e=>setConfirmPassword(e.target.value)}
+                    placeholder="Type it again"
+                    autoComplete="new-password"
+                    aria-invalid={confirmMismatch || undefined}
+                    aria-describedby={confirmMismatch ? "auth-confirm-error" : undefined}
+                    {...EXACT_TEXT}
+                  />
+                </div>
+                {confirmMismatch && <span id="auth-confirm-error" className="auth-field-error" role="alert" style={{ display: "block", marginTop: 6, fontSize: 13, fontWeight: 700, color: "#B4361F" }}>The passwords don't match yet.</span>}
+              </label>
+            )}
 
             <div className="auth-remember-row">
               <label className="auth-remember">
@@ -300,6 +392,12 @@ export function AuthScreen({ enterDemoMode, initialMode = "signIn" }) {
             </div>
 
             {message && <div className={`auth-message ${message.type}`} aria-live="polite">{message.text}</div>}
+
+            {showResend && mode === "signIn" && (
+              <button type="button" className="auth-forgot auth-resend" onClick={resendConfirmation} disabled={resendBusy} style={{ display: "block", margin: "10px auto 0", padding: "6px 0" }}>
+                {resendBusy ? "Sending…" : "Resend confirmation email"}
+              </button>
+            )}
 
             <button className="primary full" disabled={busy || !canSubmit}>
               {busy ? "Please wait…" : mode === "signIn" ? "Sign in" : "Create account"}
@@ -381,6 +479,7 @@ export function ResetPasswordScreen({ onDone, notify = () => {} }) {
                   placeholder="Minimum 6 characters"
                   autoComplete="new-password"
                   autoFocus
+                  {...EXACT_TEXT}
                 />
                 <button
                   type="button"
@@ -399,6 +498,7 @@ export function ResetPasswordScreen({ onDone, notify = () => {} }) {
                 onChange={e=>setConfirm(e.target.value)}
                 placeholder="Repeat your new password"
                 autoComplete="new-password"
+                {...EXACT_TEXT}
               />
             </label>
 
