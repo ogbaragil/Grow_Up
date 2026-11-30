@@ -23,6 +23,7 @@ export const EDGE_FUNCTIONS = {
   checkout: import.meta.env.VITE_FN_CHECKOUT || "swift-worker",
   portal:   import.meta.env.VITE_FN_PORTAL   || "create-portal-session",
   deletion: import.meta.env.VITE_FN_DELETION || "request-account-deletion",
+  push:     import.meta.env.VITE_FN_PUSH     || "push-subscription",
 };
 
 // Sends a Delete Your Account request: the function records it and emails

@@ -14,6 +14,7 @@ import { InsightsPage } from "./features/insights";
 import { DeleteAccountPage, LegalPage, SupportPage } from "./features/legal";
 import { OnboardingTips, OnboardingWizard } from "./features/onboarding";
 import { avatarSeed } from "./components/Avatar";
+import { refreshPushSubscription, releasePushOnSignOut } from "./lib/push";
 import { BackfillPrompt, MinimalOverview } from "./features/overview";
 import { Settings } from "./features/settings";
 import { WealthTimelinePage } from "./features/timeline";
@@ -124,6 +125,11 @@ export function App() {
     setSubscription(data || null);
     return data;
   };
+
+  // Keep this device's phone-notification registration fresh (once a day).
+  useEffect(() => {
+    if (session?.user?.id && !demoMode) refreshPushSubscription(session.user.id);
+  }, [session?.user?.id, demoMode]);
 
   // Load subscription on session change
   useEffect(() => {
@@ -269,6 +275,9 @@ export function App() {
 
   const signOut = async () => {
     if (!supabase) return;
+    // Stop this device getting this account's phone notifications first,
+    // while the session can still prove whose device row it is.
+    await releasePushOnSignOut();
     await supabase.auth.signOut();
     setSession(null);
   };
