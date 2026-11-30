@@ -1,0 +1,21 @@
+/* Phone notifications row (Settings → Reminders) */
+.pn-title { display: inline-flex; align-items: center; gap: 6px; }
+.pn-info {
+  flex: 0 0 auto; width: 24px; height: 24px; margin: -4px 0; padding: 0; border: none; border-radius: 999px;
+  display: inline-grid; place-items: center; cursor: pointer;
+  background: rgba(127,127,127,.1); color: var(--muted);
+}
+.pn-info:active { background: rgba(127,127,127,.2); }
+.st-screen .st-pill.pn-primary { background: var(--st-green, #2F8F5B); color: #fff; padding: 0 14px; }
+
+.pn-sheet .more-head { margin-bottom: 6px; }
+.pn-block { margin: 0 2px 16px; }
+.pn-block h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; letter-spacing: -.01em; }
+.pn-block p { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--muted); }
+.pn-steps, .pn-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.45; font-weight: 600; color: var(--muted); }
+.pn-steps strong { color: var(--text); font-weight: 850; }
+.pn-steps li::marker { color: var(--text); font-weight: 900; }
+.pn-inline {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 2px; vertical-align: -6px;
+  border-radius: 7px; background: rgba(127,127,127,.12); color: #2F7BF6;
+}

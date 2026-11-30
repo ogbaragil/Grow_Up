@@ -5,8 +5,8 @@ import { isNativeIOS, openManageSubscriptions } from "../lib/iap";
 import { CURRENCY_OPTIONS } from "../lib/money";
 import React, { useEffect, useState } from "react";
 import {
-  Bell, Cake, ChevronRight, Cloud, Coins, DownloadCloud, FileText, FlaskConical, HelpCircle, LogOut,
-  Minus, Moon, Pencil, Plus, RotateCcw, Shield, Sparkles, Sun, Target, Trash2, UploadCloud, X,
+  Bell, Cake, ChevronRight, Cloud, Coins, DownloadCloud, FileText, FlaskConical, HelpCircle, Info, LogOut,
+  Minus, Moon, Pencil, Plus, RotateCcw, Share, Shield, Smartphone, Sparkles, Sun, Target, Trash2, UploadCloud, X,
 } from "lucide-react";
 import { Avatar, AvatarPicker, avatarName, avatarSeed, resolveAvatarId } from "../components/Avatar";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -14,6 +14,8 @@ import { ScreenTitle } from "../components/ui";
 import { useConfirm, useToast } from "../context/ToastContext";
 import { loadEmailReminderPreferences, saveEmailReminderPreferences } from "./notifications";
 import { STORAGE_KEY, setResetSkip } from "../state/useGrowState";
+import { isIOSDevice, isPushOn, prefetchPushKey, pushSupport, sendTestPush, turnOffPush, turnOnPush } from "../lib/push";
+import "./settings-push.css";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const BIRTH_YEARS = (() => {
@@ -96,6 +98,206 @@ function AvatarSheet({ value, onPick, onClose }) {
   );
 }
 
+
+// ── Phone notifications ──────────────────────────────────────────────────
+// Row text stays short (Gilbert's rule from Cleared): the detail lives
+// behind the small "i" button, in a sheet.
+const PUSH_SUB = {
+  "native-ios": "Not in the App Store app yet",
+  "ios-install": "Add to Home Screen first",
+  "ios-update": "Needs iOS 16.4 or later",
+  unsupported: "Not available in this browser",
+  blocked: "Blocked in your settings",
+};
+const PUSH_ERRORS = {
+  dismissed: "Notifications weren't turned on.",
+  not_deployed: "Phone notifications aren't available yet. Please try again later.",
+  not_signed_in: "Please sign in again, then try once more.",
+  offline: "You're offline. Try again when you're connected.",
+  unsupported: "This browser can't show notifications.",
+  not_subscribed: "This device isn't set up any more. Turn notifications on again.",
+  gone: "This device isn't set up any more. Turn notifications on again.",
+};
+
+function PushInfoSheet({ support, on, onClose }) {
+  useScrollLock(true);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const ios = isIOSDevice();
+  return (
+    <div className="more-backdrop" onClick={onClose}>
+      <section className="more-sheet pn-sheet" role="dialog" aria-modal="true" aria-labelledby="pn-sheet-title" onClick={(e) => e.stopPropagation()}>
+        <div className="more-grabber" aria-hidden="true" />
+        <div className="more-head">
+          <h2 id="pn-sheet-title">Phone notifications</h2>
+          <button type="button" className="more-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        </div>
+
+        {support === "ios-install" && (
+          <div className="pn-block">
+            <h3>On iPhone or iPad</h3>
+            <ol className="pn-steps">
+              <li>In Safari, tap <span className="pn-inline"><Share size={15} aria-label="Share" /></span> Share.</li>
+              <li>Tap <strong>Add to Home Screen</strong>.</li>
+              <li>Open Grow UP from the new Home Screen icon.</li>
+              <li>Go to Settings and tap <strong>Turn on</strong>, then <strong>Allow</strong>.</li>
+            </ol>
+          </div>
+        )}
+        {support === "blocked" && (
+          <div className="pn-block">
+            <h3>Allow notifications</h3>
+            <p>{ios
+              ? "Open iPhone Settings, tap Notifications, then Grow UP, and turn on Allow Notifications. Then come back and tap Turn on."
+              : "Open your browser's site settings for growupapp.app (or the Grow UP app's notification settings) and allow notifications. Then come back and tap Turn on."}</p>
+          </div>
+        )}
+        {support === "ios-update" && (
+          <div className="pn-block">
+            <h3>Update your iPhone</h3>
+            <p>Phone notifications need iOS 16.4 or later. Update in Settings → General → Software Update.</p>
+          </div>
+        )}
+        {support === "native-ios" && (
+          <div className="pn-block">
+            <h3>Not in the App Store app yet</h3>
+            <p>Email reminders still work here. You can also open growupapp.app in Safari, add it to your Home Screen and turn notifications on there.</p>
+          </div>
+        )}
+        {support === "unsupported" && (
+          <div className="pn-block">
+            <h3>Not available in this browser</h3>
+            <p>Try Chrome, Edge, Firefox or Safari, or Grow UP on your phone.</p>
+          </div>
+        )}
+
+        <div className="pn-block">
+          <h3>What you'll get</h3>
+          <ul className="pn-list">
+            <li>A reminder before a bill or payday, and once a month when it's time to update your accounts.</li>
+            <li>Names and dates only. No amounts, balances or net worth on your lock screen.</li>
+            <li>Bill timing follows your Bill reminders setting. Your daily goals update stays in email.</li>
+            <li>Each phone or browser is turned on separately. {on ? "Turn off stops them on this device only." : ""}</li>
+          </ul>
+        </div>
+        <button type="button" className="av-sheet-done" onClick={onClose}>Done</button>
+      </section>
+    </div>
+  );
+}
+
+function PhoneNotificationsRow({ signedIn, isDemo, notify, onStatus }) {
+  const [support, setSupport] = useState(() => pushSupport());
+  const [on, setOn] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [busy, setBusy] = useState(null); // "on" | "off" | "test"
+  const [infoOpen, setInfoOpen] = useState(false);
+
+  const recheck = async () => {
+    const next = pushSupport();
+    setSupport(next);
+    const isOn = next === "ok" ? await isPushOn().catch(() => false) : false;
+    setOn(isOn);
+    setChecking(false);
+    onStatus?.(isOn);
+    return next;
+  };
+
+  useEffect(() => {
+    let alive = true;
+    recheck().then((next) => {
+      // Fetch the public key now so "Turn on" goes straight to the prompt.
+      if (alive && signedIn && !isDemo && next === "ok") prefetchPushKey();
+    });
+    // Coming back from iPhone/browser settings: pick up a changed permission.
+    const onVisible = () => { if (document.visibilityState === "visible") recheck(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; document.removeEventListener("visibilitychange", onVisible); };
+  }, [signedIn, isDemo]);
+
+  const turnOn = async () => {
+    if (busy) return;
+    setBusy("on");
+    const res = await turnOnPush();
+    setBusy(null);
+    if (res.ok) {
+      setOn(true); onStatus?.(true);
+      notify("Phone notifications are on for this device.", "success");
+      return;
+    }
+    if (res.reason === "blocked") { setSupport("blocked"); setInfoOpen(true); return; }
+    notify(PUSH_ERRORS[res.reason] || "Couldn't turn on notifications. Please try again.", res.reason === "dismissed" ? "info" : "error");
+  };
+
+  const turnOff = async () => {
+    if (busy) return;
+    setBusy("off");
+    const res = await turnOffPush();
+    setBusy(null);
+    if (res.ok) {
+      setOn(false); onStatus?.(false);
+      notify("Phone notifications are off for this device.", "success");
+      return;
+    }
+    notify(PUSH_ERRORS[res.reason] || "Couldn't turn them off. Please try again.", "error");
+  };
+
+  const test = async () => {
+    if (busy) return;
+    setBusy("test");
+    const res = await sendTestPush();
+    setBusy(null);
+    if (res.ok) { notify("Test sent. It should arrive in a few seconds.", "success"); return; }
+    if (res.reason === "not_subscribed" || res.reason === "gone") { setOn(false); onStatus?.(false); }
+    notify(PUSH_ERRORS[res.reason] || "Couldn't send a test. Please try again.", "error");
+  };
+
+  const unavailable = !signedIn || isDemo;
+  const sub = !signedIn ? "Sign in to turn on"
+    : isDemo ? "Not in preview"
+    : checking ? "Checking…"
+    : PUSH_SUB[support] || (on ? "On for this device" : "Off");
+  const showHow = !unavailable && (support === "ios-install" || support === "blocked");
+
+  const title = (
+    <span className="pn-title">
+      Phone notifications
+      <button type="button" className="pn-info" onClick={() => setInfoOpen(true)} aria-label="About phone notifications">
+        <Info size={15} strokeWidth={2.4} aria-hidden="true" />
+      </button>
+    </span>
+  );
+
+  return (
+    <>
+      <Row icon={Smartphone} tone="green" title={title} sub={sub} stack={on && !unavailable}>
+        {!unavailable && !checking && support === "ok" && !on && (
+          <button type="button" className="st-pill pn-primary" disabled={Boolean(busy)} onClick={turnOn}>
+            {busy === "on" ? "Turning on…" : "Turn on"}
+          </button>
+        )}
+        {showHow && (
+          <button type="button" className="st-pill" onClick={() => setInfoOpen(true)}>How</button>
+        )}
+        {!unavailable && on && (
+          <span className="st-actions">
+            <button type="button" className="st-pill" disabled={Boolean(busy)} onClick={test}>
+              <Bell size={15} aria-hidden="true" />{busy === "test" ? "Sending…" : "Send a test"}
+            </button>
+            <button type="button" className="st-pill" disabled={Boolean(busy)} onClick={turnOff}>
+              {busy === "off" ? "Turning off…" : "Turn off"}
+            </button>
+          </span>
+        )}
+      </Row>
+      {infoOpen && <PushInfoSheet support={unavailable ? "ok" : support} on={on} onClose={() => setInfoOpen(false)} />}
+    </>
+  );
+}
+
 export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenuOpen, session, displayName, signOut, isDemo=false, enterDemoMode, exitDemoMode, isPro=false, showUpgrade}) {
   // Pulled from context instead of props: App's render site historically
   // omitted these, which made every handler below throw on undefined and
@@ -156,6 +358,10 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
     if (ok && successMessage) notify(successMessage, "success");
   };
   const remindersOn = Boolean(state.emailRemindersEnabled) && signedIn;
+  const [pushOn, setPushOn] = useState(false);
+  // Bill timing applies to email and phone notifications; the daily update
+  // and goal progress are email only.
+  const showReminderOptions = signedIn && (remindersOn || pushOn);
 
   const openBilling = async () => {
     if (isDemo) return;
@@ -236,8 +442,10 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
         label="Reminders"
         id="email-reminders"
         footer={signedIn
-          ? "One email a day at most. Bills and goals arrive together."
-          : "Sign in to get reminder emails."}
+          ? (pushOn
+            ? (remindersOn ? "One email and one notification a day at most." : "One notification a day at most.")
+            : "One email a day at most. Bills and goals arrive together.")
+          : "Sign in to get reminders."}
       >
         <Row icon={Bell} tone="green" title="Email reminders"
           sub={signedIn ? (remindersOn ? `On · ${session.user.email}` : "Off") : "Sign in to turn on"}>
@@ -245,19 +453,20 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
             label="Email reminders"
             checked={remindersOn}
             disabled={!signedIn || isDemo || savingEmail}
-            onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Emails are on." : "Emails are off. You won't get updates or reminders.")}
+            onChange={(next) => saveEmail({ emailRemindersEnabled: next }, next ? "Emails are on." : pushOn ? "Emails are off. Phone notifications stay on." : "Emails are off. You won't get updates or reminders.")}
           />
         </Row>
-        {remindersOn && (
+        <PhoneNotificationsRow signedIn={signedIn} isDemo={isDemo} notify={notify} onStatus={setPushOn} />
+        {showReminderOptions && (
           <>
-            <Row title="Daily update" sub="Your goals and net worth each morning">
+            {remindersOn && <Row title="Daily update" sub="Your goals each morning">
               <Switch
                 label="Daily update"
                 checked={state.emailDailyGoals !== false}
                 disabled={savingEmail}
                 onChange={(next) => saveEmail({ emailDailyGoals: next }, next ? "Daily updates are on." : "Daily updates are off.")}
               />
-            </Row>
+            </Row>}
             <Row title="Bill reminders" sub="Before a bill or payday">
               <select
                 className="st-select"
@@ -269,7 +478,7 @@ export function Settings({ state, update, saveSnapshot, restoreSnapshot, setMenu
                 {REMINDER_TIMING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Row>
-            {state.emailDailyGoals === false && <Row title="Include goal progress" sub="Add your goals to bill reminders">
+            {remindersOn && state.emailDailyGoals === false && <Row title="Include goal progress" sub="Add your goals to bill reminders">
               <Switch
                 label="Include goal progress"
                 checked={state.emailGoalReminders !== false}
