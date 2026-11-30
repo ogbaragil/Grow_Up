@@ -37,3 +37,47 @@ self.addEventListener("fetch", event => {
       .catch(() => caches.match(event.request))
   );
 });
+
+// ── Phone notifications (Web Push) ──────────────────────────────────────────
+// Payload from send-reminders / push-subscription: { title, body, url, tag }.
+// Every push must show a notification (iPhone revokes push otherwise).
+self.addEventListener("push", event => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Grow UP";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: "/icons/growup-logo.png",
+      tag: data.tag || undefined,
+      data: { url: data.url || "/" },
+    })
+  );
+});
+
+// Tap → open Grow UP on the right tab, reusing an open window if there is one.
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  let target = new URL("/", self.location.origin);
+  try {
+    const url = new URL(event.notification.data?.url || "/", self.location.origin);
+    if (url.origin === self.location.origin) target = url;
+  } catch { /* keep "/" */ }
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.focus();
+      if ("navigate" in existing) {
+        try { await existing.navigate(target.href); return; } catch { /* fall through */ }
+      }
+      return;
+    }
+    await self.clients.openWindow(target.href);
+  })());
+});
