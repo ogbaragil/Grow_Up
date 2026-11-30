@@ -1,13 +1,13 @@
 import { getCurrentAge } from "../lib/user";
 import { CURRENCY_OPTIONS, currencySign, money } from "../lib/money";
 import React, { useMemo, useState } from "react";
-import { ArrowRight, Bell, Check, ChevronLeft, CreditCard, Flame, House, Minus, PiggyBank, Plus, ShieldCheck, Target, TrendingUp, Wallet, X, Zap } from "lucide-react";
+import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, Circle, CreditCard, Flame, House, Minus, PiggyBank, Plus, ShieldCheck, Target, TrendingUp, Wallet, X, Zap } from "lucide-react";
 import { safeId } from "../state/normalize";
 import { addMonths, monthKey, monthLabel } from "../lib/dates";
 import { createMonthlySnapshotState } from "../state/snapshots";
 import { PRO_LIMITS } from "../config";
 import { AppIcon } from "../components/AppIcon";
-import { AvatarPicker, resolveAvatarId } from "../components/Avatar";
+import { resolveAvatarId } from "../components/Avatar";
 
 export const PRIMARY_GOAL_OPTIONS = [
   { value: "debt",    icon: "⚡", label: "Pay off debt",              sub: "Get out of debt faster" },
@@ -28,10 +28,14 @@ export const COMMON_EXPENSE_PRESETS = [
   { name: "Phone / Internet",icon: "📱" },
 ];
 
-const CURRENCY_FLAGS = {
-  USD: "🇺🇸", AUD: "🇦🇺", GBP: "🇬🇧", EUR: "🇪🇺", NGN: "🇳🇬", CAD: "🇨🇦",
-  NZD: "🇳🇿", JPY: "🇯🇵", CNY: "🇨🇳", INR: "🇮🇳", ZAR: "🇿🇦", GHS: "🇬🇭",
-  KES: "🇰🇪", CHF: "🇨🇭", SGD: "🇸🇬", AED: "🇦🇪",
+// Currency tiles show the currency's own sign in a brand tile instead of a
+// flag emoji. Dollar currencies get their usual prefix so they stay distinct.
+const CURRENCY_BADGES = { USD: "US$", AUD: "A$", CAD: "C$", NZD: "NZ$", SGD: "S$" };
+// Longer Latin badges ("US$", "KSh") step the type down to fit the tile;
+// non-Latin signs (د.إ) only need the middle size.
+const badgeSize = (badge) => {
+  if (badge.length < 2) return "";
+  return badge.length > 2 && /^[\x20-\x7E]+$/.test(badge) ? " long" : " mid";
 };
 
 const num = (v) => Math.max(0, Number(v) || 0);
@@ -91,6 +95,8 @@ export function OnboardingWizard({ state, setState, onComplete, avatarSeed }) {
     goalTarget: "",
     // Pre-picked, so skipping keeps a sensible default: the same character
     // the app would show anyway for this account.
+    // No avatar step in onboarding: everyone starts on their default (hash of
+    // the user id) and can change it in Settings.
     avatar: resolveAvatarId(state.profile?.avatar, avatarSeed),
   });
 
@@ -273,11 +279,6 @@ export function OnboardingWizard({ state, setState, onComplete, avatarSeed }) {
         </div>
 
         <div className="ob-card ob-form">
-          <div className="ob-field ob-avatar-field">
-            <span className="ob-label" id="ob-avatar">Pick your avatar <em>Optional</em></span>
-            <AvatarPicker variant="strip" size={52} label="Pick your avatar" value={profile.avatar} onChange={(id) => set("avatar", id)} />
-          </div>
-
           <label className="ob-field">
             <span className="ob-label">What should we call you?</span>
             <input className="ob-input" placeholder="First name" autoComplete="given-name" value={profile.firstName} onChange={e => set("firstName", e.target.value)} />
@@ -331,13 +332,14 @@ export function OnboardingWizard({ state, setState, onComplete, avatarSeed }) {
     <WizardScreen {...screenProps} step={1} onBack={back} onNext={next}>
       <StepHead eyebrow="Currency" title="Which currency do you use?" sub="Every balance and goal will show in this currency." />
       <div className="ob-currency-grid">
-        {CURRENCY_OPTIONS.map(([code, name]) => {
+        {CURRENCY_OPTIONS.map(([code, name, symbol]) => {
           const selected = profile.currency === code;
+          const badge = CURRENCY_BADGES[code] || symbol || code;
           return (
             <button key={code} type="button" aria-pressed={selected}
               className={`ob-currency${selected ? " selected" : ""}`}
               onClick={() => set("currency", code)}>
-              <span className="ob-flag" aria-hidden="true">{CURRENCY_FLAGS[code] || <AppIcon icon="💱" />}</span>
+              <span className={`ob-currency-sign${badgeSize(badge)}`} aria-hidden="true">{badge}</span>
               <span className="ob-currency-text"><strong>{code}</strong><small>{name}</small></span>
               {selected && <span className="ob-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
             </button>
@@ -688,7 +690,7 @@ export function OnboardingTips({ state, setState, setTab }) {
     <div className="snapshot-celebration-banner">
       <span>See your first trend today: add your {prevLabel} balances.</span>
       <button type="button" className="snapshot-celebration-cta" onClick={goBackfill}>Add</button>
-      <button type="button" aria-label="Dismiss" onClick={() => setState(s => ({ ...s, firstSnapshotCelebrationDismissed: true }))}>×</button>
+      <button type="button" aria-label="Dismiss" onClick={() => setState(s => ({ ...s, firstSnapshotCelebrationDismissed: true }))}><X size={18} strokeWidth={2.6} aria-hidden="true" /></button>
     </div>
   );
 
@@ -699,7 +701,7 @@ export function OnboardingTips({ state, setState, setTab }) {
 
   return (
     <section className="tips-modal tips-inline" aria-label="Recommended setup steps">
-      <button type="button" className="tips-close" aria-label="Dismiss setup steps" onClick={dismissForever}>×</button>
+      <button type="button" className="tips-close" aria-label="Dismiss setup steps" onClick={dismissForever}><X size={16} strokeWidth={2.6} aria-hidden="true" /></button>
       <h2>{completeCount > 0 ? "You're almost set up" : "Get the best from Grow UP"}</h2>
       <p>{remaining.length === 1
         ? "One last recommended step to unlock the full picture."
@@ -711,12 +713,12 @@ export function OnboardingTips({ state, setState, setTab }) {
       <div className="tips-steps">
         {remaining.map((step) => (
           <button type="button" key={step.key} onClick={() => runStep(step)}>
-            <span aria-hidden="true">○</span>
+            <span aria-hidden="true"><Circle size={14} strokeWidth={2.6} /></span>
             <div>
               <strong>{step.title}</strong>
               <small>{step.detail}</small>
             </div>
-            <em aria-hidden="true">→</em>
+            <em aria-hidden="true"><ChevronRight size={20} strokeWidth={2.4} /></em>
           </button>
         ))}
       </div>
