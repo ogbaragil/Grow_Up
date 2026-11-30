@@ -58,6 +58,38 @@ const authStorage = {
   },
 };
 
+// Email links (confirm sign-up, password reset, magic link) that fail come
+// back to the app with the reason in the URL, e.g.
+//   #error=access_denied&error_code=otp_expired&error_description=...
+// Without this, the person just lands on the sign-in screen with no
+// explanation and assumes the app is broken. Read it once, before the
+// Supabase client looks at the URL, and clean the address bar.
+function readAuthLinkError() {
+  try {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const query = new URLSearchParams(window.location.search);
+    const get = (k) => hash.get(k) || query.get(k) || "";
+    const code = get("error_code");
+    const description = get("error_description");
+    const error = get("error");
+    if (!code && !description && !error) return null;
+    const clean = new URL(window.location.href);
+    ["error", "error_code", "error_description"].forEach(k => clean.searchParams.delete(k));
+    clean.hash = "";
+    window.history.replaceState({}, "", clean.pathname + clean.search);
+    return { code: code.toLowerCase(), description, error };
+  } catch {
+    return null;
+  }
+}
+
+export const AUTH_LINK_ERROR = typeof window !== "undefined" ? readAuthLinkError() : null;
+
+// Where emailed links (confirmation, password reset) send people back to.
+// Must be listed in Supabase → Authentication → URL Configuration →
+// Redirect URLs, otherwise Supabase silently falls back to the Site URL.
+export const AUTH_REDIRECT_URL = typeof window !== "undefined" ? window.location.origin : undefined;
+
 export const supabase = url && key
   ? createClient(url, key, {
       auth: {
