@@ -1,10 +1,12 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { getVapidKeys, sendPush } from "../_shared/webpush.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
 const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Grow UP <support@ogbara.com.au>";
 const APP_URL = Deno.env.get("APP_URL") || "https://growupapp.app";
+const PUSH_SUBJECT = Deno.env.get("PUSH_SUBJECT") || "mailto:support@ogbara.com.au";
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 700));
 
@@ -564,6 +566,127 @@ function goalSnapshotRows(state: any) {
     .slice(0, 5);
 }
 
+// ── Phone notifications (Web Push) ─────────────────────────────────────────
+// Gilbert (2026-12-01): pushes are "just for bills, and when account updates
+// are due". The daily goals update stays email-only.
+//  • Bills/paydays: the same reminder window as the email.
+//  • Account updates: the app's own "Time to update <Month>" rule on the
+//    Accounts page (src/state/monthBalances.js monthUpdateProgress), checked
+//    on the user's existing monthly balance reminder day
+//    (growup_email_preferences.monthly_balance_day, default 28).
+// A lock screen can be read by anyone nearby, so a push never carries a
+// dollar figure, a balance, net worth or goal progress: names and timing only.
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"];
+
+// Mirrors referenceMonth + monthUpdateProgress in src/state/monthBalances.js.
+// Due when this month has an earlier saved month to update from and at least
+// one current account hasn't been updated (or marked "same as") this month.
+function accountUpdateDue(state: any, month = monthKey(new Date())) {
+  const accounts = state?.accounts || [];
+  if (!accounts.length) return false;
+  const snaps = state?.monthSnapshots || {};
+  const ref = Object.keys(snaps)
+    .filter((k) => k < month && (snaps[k]?.accounts || []).length)
+    .sort()
+    .at(-1);
+  if (!ref) return false;
+  const snap = snaps[month];
+  // Saved before progress tracking existed: counts as up to date.
+  if (snap?.accounts && !Array.isArray(snap.reviewedIds)) return false;
+  const reviewed = new Set(snap?.reviewedIds || []);
+  const refIds = new Set(snaps[ref].accounts.map((a: any) => a.id));
+  const done = accounts.filter((a: any) => reviewed.has(a.id) || !refIds.has(a.id)).length;
+  return done < accounts.length;
+}
+
+// The user's balance reminder day, clamped to the month (e.g. 31 → 30 Nov).
+function isBalanceReminderDay(pref: any, d = new Date()) {
+  const day = Math.min(31, Math.max(1, Number(pref?.monthly_balance_day) || 28));
+  const last = daysInMonth(d.getFullYear(), d.getMonth());
+  return d.getDate() === Math.min(day, last);
+}
+
+function pushMessage(due: any[], accountsDue: boolean) {
+  const month = MONTH_NAMES[new Date().getMonth()];
+  if (due.length) {
+    const { txn, days } = due[0];
+    const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+    const name = String(txn.name || "A bill").trim();
+    const title = txn.type === "income" ? `${name} arrives ${when}` : `${name} is due ${when}`;
+    const parts = [];
+    if (due.length > 1) parts.push(`+${due.length - 1} more coming up.`);
+    if (accountsDue) parts.push(`Also time to update your ${month} balances.`);
+    return {
+      title,
+      body: parts.join(" ") || "Tap to see what's coming up.",
+      url: "/?tab=cash",
+      tag: "growup-reminder",
+    };
+  }
+  if (accountsDue) {
+    return {
+      title: `Time to update ${month}`,
+      body: "Change any balance that moved, or mark it the same as last month.",
+      url: "/?tab=assets",
+      tag: "growup-reminder",
+    };
+  }
+  return null;
+}
+
+async function loadPushSubscriptions() {
+  const byUser = new Map<string, any[]>();
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/growup_push_subscriptions?select=id,user_id,endpoint,p256dh,auth,failure_count`,
+    { headers }
+  );
+  if (!res.ok) {
+    // Table not created yet (SQL not run) or a read error: emails carry on.
+    console.error("Push subscriptions fetch failed:", await res.text());
+    return byUser;
+  }
+  for (const row of await res.json()) {
+    const list = byUser.get(row.user_id) || [];
+    list.push(row);
+    byUser.set(row.user_id, list);
+  }
+  return byUser;
+}
+
+// Sends to every device of one user. Dead devices (404/410) are deleted;
+// a device that keeps failing for 10 runs in a row is deleted too.
+async function pushToDevices(subs: any[], message: any, keys: any) {
+  let delivered = 0;
+  for (const sub of subs) {
+    const result = await sendPush(sub, message, keys, PUSH_SUBJECT);
+    if (result.ok) {
+      delivered++;
+      await fetch(`${SUPABASE_URL}/rest/v1/growup_push_subscriptions?id=eq.${sub.id}`, {
+        method: "PATCH",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({ last_success_at: new Date().toISOString(), failure_count: 0 }),
+      });
+      continue;
+    }
+    console.error("Push failed:", result.status, result.error);
+    const failures = Number(sub.failure_count || 0) + 1;
+    if (result.gone || failures >= 10) {
+      await fetch(`${SUPABASE_URL}/rest/v1/growup_push_subscriptions?id=eq.${sub.id}`, {
+        method: "DELETE",
+        headers: { ...headers, Prefer: "return=minimal" },
+      });
+    } else {
+      await fetch(`${SUPABASE_URL}/rest/v1/growup_push_subscriptions?id=eq.${sub.id}`, {
+        method: "PATCH",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({ failure_count: failures }),
+      });
+    }
+  }
+  return delivered;
+}
+
 serve(async () => {
   const today = todayKey();
 
@@ -580,10 +703,20 @@ serve(async () => {
   }
 
   const prefs = await prefsRes.json();
+  const pushSubs = await loadPushSubscriptions();
+  let vapidKeys: any = null;
+  if (pushSubs.size) {
+    try {
+      vapidKeys = await getVapidKeys(SUPABASE_URL, SERVICE_ROLE_KEY);
+    } catch (err) {
+      console.error("Push keys unavailable, skipping pushes:", err);
+    }
+  }
 
   let welcomeSent = 0;
   let transactionEmailsSent = 0;
   let dailyEmailsSent = 0;
+  let pushesSent = 0;
   let skipped = 0;
 
   const WELCOME_DELAY_MS = 5 * 60 * 1000; // hold the welcome ~5 min so it isn't confused with the verification email
@@ -610,12 +743,14 @@ serve(async () => {
       }
     }
 
-    if (!pref.enabled) {
-      skipped++;
-      continue;
-    }
+    // Email and phone notifications are switched separately: "Email
+    // reminders" controls email, and a device with phone notifications turned
+    // on gets pushes. Each is sent at most once a day.
+    const devices = vapidKeys ? pushSubs.get(pref.user_id) || [] : [];
+    const emailDue = Boolean(pref.enabled) && pref.last_sent_date !== today;
+    const pushDue = devices.length > 0 && pref.last_push_date !== today;
 
-    if (pref.last_sent_date === today) {
+    if (!emailDue && !pushDue) {
       skipped++;
       continue;
     }
@@ -630,13 +765,28 @@ serve(async () => {
     const dueTransactions = dueTransactionsForUser(pref, state);
     const allGoalRows = goalSnapshotRows(state);
 
-    // Product rules (at most one email per user per day):
+    // Push: bills/paydays, and account updates on the balance reminder day.
+    let pushed = false;
+    if (pushDue) {
+      const accountsDue = isBalanceReminderDay(pref) && accountUpdateDue(state);
+      const message = pushMessage(dueTransactions, accountsDue);
+      if (message) {
+        const delivered = await pushToDevices(devices, message, vapidKeys);
+        if (delivered) {
+          pushed = true;
+          pushesSent += delivered;
+          await patchPreference(pref.user_id, { last_push_date: today });
+        }
+      }
+    }
+
+    // Email rules (at most one email per user per day), unchanged:
     //  • Daily update ON (default) and the user has a goal → send every day.
     //  • Otherwise only send when a bill/payday is due in their window.
     //  • Bills and goals always share one email.
     const wantsDaily = pref.daily_goal_email !== false && allGoalRows.length > 0;
-    if (dueTransactions.length === 0 && !wantsDaily) {
-      skipped++;
+    if (!emailDue || (dueTransactions.length === 0 && !wantsDaily)) {
+      if (!pushed) skipped++;
       continue;
     }
 
@@ -674,6 +824,7 @@ serve(async () => {
       welcomeSent,
       transactionEmailsSent,
       dailyEmailsSent,
+      pushesSent,
       skipped,
     }),
     {
