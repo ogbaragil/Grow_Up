@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, Archive, ChevronDown, ChevronUp, ChevronRight, X, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { Card, EmptyState, GoalRing, ScreenTitle } from "../components/ui";
-import { calculateGoalProgress, clamp, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, goalStatus, goalTypeLabel, goalHistory, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
+import { calculateGoalProgress, clamp, deadlineDate, estimateGoalCompletion, getAccountsForSelectedMonth, goalAccent, goalIconForType, goalStatus, goalTypeLabel, goalHistory, monthlyNeeded, refineDebtPayoffCalcWithHistory } from "../lib/goals";
 import { computeTotals } from "../lib/insights";
 import { money } from "../lib/money";
 import { readOnlyDemoAlert } from "../state/demo";
@@ -313,7 +313,7 @@ export function GoalCard({ g, totals, accounts, state, toggle, del, archive, set
               </>
             )}
             {g.deadline && (
-              <div><span>Deadline</span><strong>{new Date(g.deadline).toLocaleDateString("en-AU",{month:"short",year:"numeric"})}</strong></div>
+              <div><span>Deadline</span><strong>{deadlineDate(g.deadline)?.toLocaleDateString("en-AU",{month:"short",year:"numeric"}) || "—"}</strong></div>
             )}
           </div>
 
