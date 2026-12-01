@@ -1,7 +1,7 @@
 import { getCurrentAge } from "./user";
 import { historyRows } from "./history";
 import { addMonths, currentMonthKey, isFutureMonth, monthLabel } from "./dates";
-import { calculateGoalProgress, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalStatus, refineDebtPayoffCalcWithHistory } from "./goals";
+import { calculateGoalProgress, deadlineEnd, estimateGoalCompletion, getAccountsForSelectedMonth, goalIconForType, goalStatus, refineDebtPayoffCalcWithHistory } from "./goals";
 import { currencySign, money } from "./money";
 import { monthlyEquivalent, upcomingTransactions } from "./transactions";
 import { openingsBetween } from "./newAccounts";
@@ -178,7 +178,8 @@ export function selectSmartDashboardGoal(goals, dashboardState, dashboardTotals,
     calc = refineDebtPayoffCalcWithHistory(goal, dashboardState, calc);
     const forecast = estimateGoalCompletion(goal, dashboardState, calc, dashboardTotals);
     const progress = Number(calc.progress || 0);
-    const deadlineMs = goal.deadline ? new Date(goal.deadline).getTime() - Date.now() : null;
+    const end = deadlineEnd(goal.deadline);
+    const deadlineMs = end ? end.getTime() - Date.now() : null;
     const status = goalStatus(calc, goal, forecast);
     return { goal, calc, forecast, index, progress, deadlineMs, status };
   });
