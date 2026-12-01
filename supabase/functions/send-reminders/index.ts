@@ -356,125 +356,86 @@ function welcomeEmailHtml() {
   `;
 }
 
-// ── Daily update email (goals, plus bills when due) ──────────────────────
-// Privacy rule (Gilbert): no net worth figure ever leaves the app by email,
-// so this email has no net worth card and never shows a net worth goal's amounts.
-// Table-based with inline styles so it renders in Gmail, Outlook and Apple Mail.
+// ── Reminder email: the original plain format ────────────────────────────
+// Gilbert (2026-12-01) asked for the old "Upcoming money movement" email back:
+// each upcoming transaction listed plainly (name, when, amount), then a
+// "Goal snapshot" of name + "% complete · category". No goal dollar amounts,
+// no "to go" lines, no cards, and never net worth.
+// The % is the app's own figure (saved on each goal by the app at backup),
+// so the email matches what the person sees in Grow UP.
 function esc(value: unknown) {
   return String(value ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function goalDetail(calc: any, currency: string) {
-  if (calc.progress >= 100) return "Goal reached";
-  // A net worth goal's dollar amounts would give away net worth: show no figures.
-  if (calc.goalType === "netWorth") return "Open Grow UP to see the details";
-  if (calc.goalType === "debtPayoff") return `${money(calc.remaining, currency)} left to pay`;
-  if (calc.target > 0) return `${money(calc.remaining, currency)} to go of ${money(calc.target, currency)}`;
-  return "Set a target in the app to track this";
+function goalCategory(calc: any) {
+  const label = String(calc.sourceLabel || "").trim();
+  if (calc.goalType === "netWorth" || label === "NET_WORTH" || /^net\s*worth$/i.test(label)) return "Net Worth";
+  return label || "Manual";
 }
 
-function dailyUpdateSubject(firstName: string, due: any[], goalRows: any[]) {
-  const who = firstName ? `${firstName}, ` : "";
-  if (due.length) {
-    const { txn, days } = due[0];
-    const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
-    const more = due.length > 1 ? ` (+${due.length - 1} more)` : "";
-    return `${who}${txn.name} is due ${when}${more}`;
-  }
-  const top = goalRows[0];
-  if (top) return `${who}${top.goal.name} is ${Math.round(top.calc.progress)}% there`;
-  return "Your Grow UP update";
+function reminderSubject(due: any[], includeGoals: boolean) {
+  if (!due.length) return "Your goal snapshot";
+  return includeGoals ? "Upcoming transaction + goal snapshot" : "Upcoming transaction reminder";
 }
 
-function dailyUpdateHtml(opts: {
-  firstName: string;
-  due: any[];
-  goalRows: any[];
-  currency: string;
-}) {
-  const { firstName, due, goalRows, currency } = opts;
-  const font = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
-  const today = new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+function reminderEmailHtml(due: any[], goalRows: any[], currency = "USD", includeGoals = true) {
+  const transactionHtml = due
+    .map(({ txn, days }: any) => {
+      const timing = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+      return `
+        <div style="padding:16px 0;border-bottom:1px solid #ECECEC">
+          <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#6D706F;font-weight:800">Upcoming transaction</div>
+          <strong>${esc(txn.name)}</strong> is due ${timing}.<br/>
+          Amount: <strong>${money(Number(txn.amount || 0), currency)}</strong>
+        </div>
+      `;
+    })
+    .join("");
 
-  const card = (inner: string) => `
-    <tr><td style="padding:0 0 14px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E9E6E0;border-radius:20px">
-        <tr><td style="padding:20px 22px">${inner}</td></tr>
-      </table>
-    </td></tr>`;
+  const goalsHtml = goalRows.length
+    ? goalRows
+        .map(
+          ({ goal, calc }: any) => `
+            <div style="padding:12px 0;border-bottom:1px solid #F0F0F0">
+              <strong>${esc(goal.name)}</strong><br/>
+              <span style="color:#5f6561">${Math.round(Number(calc.progress || 0))}% complete · ${esc(goalCategory(calc))}</span>
+            </div>
+          `
+        )
+        .join("")
+    : `<p style="color:#5f6561">No active goals yet. Add at least one goal to see progress here.</p>`;
 
-  const label = (text: string) =>
-    `<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A8D8B;margin:0 0 10px">${text}</div>`;
+  const goalsSection = includeGoals
+    ? `
+      <h3 style="font-size:22px;letter-spacing:-0.03em;margin:26px 0 8px">Goal snapshot</h3>
+      ${goalsHtml}`
+    : "";
 
-  const billRows = due.map(({ txn, days }: any, i: number) => {
-    const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
-    const isIncome = txn.type === "income";
-    return `
-      <tr>
-        <td style="padding:${i ? "12px" : "0"} 0 12px;border-bottom:${i === due.length - 1 ? "0" : "1px solid #F0EEEA"}">
-          <div style="font-size:15px;font-weight:800;color:#101214">${esc(txn.name)}</div>
-          <div style="font-size:13px;color:#8A8D8B;font-weight:600">${when}</div>
-        </td>
-        <td align="right" style="padding:${i ? "12px" : "0"} 0 12px;border-bottom:${i === due.length - 1 ? "0" : "1px solid #F0EEEA"};font-size:15px;font-weight:900;color:${isIncome ? "#2F8F5B" : "#101214"};white-space:nowrap">
-          ${isIncome ? "+" : "−"}${money(Number(txn.amount || 0), currency)}
-        </td>
-      </tr>`;
-  }).join("");
+  // Bills due: the original heading and intro. Daily goals email with no bill
+  // due (sent since the daily update was added): same plain style, goals only.
+  const heading = due.length ? "Upcoming money movement" : "Your goal snapshot";
+  const intro = due.length
+    ? `A recurring transaction is coming up.${includeGoals ? " Here is a quick snapshot of where your goals are sitting too." : ""}`
+    : "Here is a quick snapshot of where your goals are sitting.";
 
-  const billsCard = due.length ? card(`
-    ${label("Coming up")}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${billRows}</table>`) : "";
+  return `
+    <div style="font-family:Inter,Arial,sans-serif;line-height:1.65;color:#101214;max-width:620px;margin:0 auto;padding:28px">
+      <h2 style="font-size:26px;letter-spacing:-0.03em;margin:0 0 10px">${heading}</h2>
+      <p style="margin:0 0 18px;color:#5f6561">${intro}</p>
 
-  const goalBlocks = goalRows.map(({ goal, calc }: any, i: number) => {
-    const pct = Math.round(Number(calc.progress || 0));
-    const filled = Math.max(2, Math.min(100, pct));
-    return `
-      <div style="padding:${i ? "16px" : "0"} 0 0">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td style="font-size:15px;font-weight:800;color:#101214">${esc(goal.icon ? `${goal.icon} ` : "")}${esc(goal.name)}</td>
-            <td align="right" style="font-size:15px;font-weight:900;color:${pct >= 100 ? "#2F8F5B" : "#101214"}">${pct}%</td>
-          </tr>
-        </table>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 6px;border-radius:999px;background:#EEECE6">
-          <tr>
-            <td width="${filled}%" style="height:8px;line-height:8px;font-size:0;border-radius:999px;background:#2F8F5B">&nbsp;</td>
-            ${filled < 100 ? `<td style="height:8px;line-height:8px;font-size:0">&nbsp;</td>` : ""}
-          </tr>
-        </table>
-        <div style="font-size:13px;color:#8A8D8B;font-weight:600">${esc(goalDetail(calc, currency))}</div>
-      </div>`;
-  }).join("");
+      ${transactionHtml}
+      ${due.length ? goalsSection : goalsHtml}
 
-  const goalsCard = goalRows.length ? card(`${label("Your goals")}${goalBlocks}`) : "";
-
-  return `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
-<body style="margin:0;padding:0;background:#F5F3EF">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F3EF;font-family:${font}">
-    <tr><td align="center" style="padding:28px 14px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-        <tr><td style="padding:0 4px 18px">
-          <div style="font-size:13px;font-weight:800;color:#2F8F5B">Grow UP</div>
-          <div style="font-size:26px;line-height:1.15;font-weight:900;letter-spacing:-.04em;color:#101214;margin:6px 0 2px">${firstName ? `Hi ${esc(firstName)},` : "Hi there,"} here's your update</div>
-          <div style="font-size:14px;color:#8A8D8B;font-weight:600">${today}</div>
-        </td></tr>
-        ${billsCard}
-        ${goalsCard}
-        <tr><td style="padding:6px 0 0">
-          <a href="${APP_URL}" style="display:block;text-align:center;background:#2F8F5B;color:#FFFFFF;padding:15px 18px;border-radius:16px;text-decoration:none;font-weight:800;font-size:16px">Open Grow UP</a>
-        </td></tr>
-        <tr><td style="padding:22px 6px 0;font-size:12px;line-height:1.55;color:#8A8D8B;text-align:center">
-          Numbers come from your last saved balances. Update them in the app any time.<br/>
-          You're getting this because Grow UP reminder emails are on for your account.
-          <a href="${APP_URL}/?tab=settings#email-reminders" style="color:#5F6561">Turn them off or change them</a> in Settings.
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`;
+      <p style="margin-top:24px">
+        <a href="${APP_URL}" style="display:inline-block;background:#15181D;color:white;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700">Open Grow UP</a>
+      </p>
+      <p style="margin-top:18px;font-size:12px;color:#8A8D8B">
+        <a href="${APP_URL}/?tab=settings#email-reminders" style="color:#5F6561">Turn off or change reminder emails</a> in Settings.
+      </p>
+    </div>
+  `;
 }
 
 async function sendEmail(to: string, subject: string, html: string) {
@@ -792,18 +753,12 @@ serve(async () => {
 
     const includeGoals = wantsDaily || pref.goal_reminders !== false;
     const goalRows = includeGoals ? allGoalRows : [];
-    const firstName = String(state?.firstName || "").trim().split(/\s+/)[0] || "";
     const currency = userCurrency(state);
 
     const ok = await sendEmail(
       pref.email,
-      dailyUpdateSubject(firstName, dueTransactions, goalRows),
-      dailyUpdateHtml({
-        firstName,
-        due: dueTransactions,
-        goalRows,
-        currency,
-      })
+      reminderSubject(dueTransactions, includeGoals),
+      reminderEmailHtml(dueTransactions, goalRows, currency, includeGoals)
     );
 
     if (ok) {
