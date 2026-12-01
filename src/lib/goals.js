@@ -119,10 +119,32 @@ export function clamp(n) {
   return Math.max(0, Math.min(100, Number(n || 0)));
 }
 
+// A goal deadline is a calendar day ("2026-12-31" from the date picker). It
+// runs to the END of that day in the person's own time zone. new Date("2026-12-31")
+// would be midnight UTC instead: the start of the day, and the day before in
+// the Americas. Every deadline comparison goes through here.
+export function deadlineDate(deadline) {
+  if (!deadline) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(deadline));
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(deadline);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function deadlineEnd(deadline) {
+  const d = deadlineDate(deadline);
+  return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999) : null;
+}
+
+export function isDeadlinePassed(deadline, now = new Date()) {
+  const end = deadlineEnd(deadline);
+  return !!end && end < now;
+}
+
 export function monthlyNeeded(remaining, deadline) {
   if (!deadline || remaining <= 0) return 0;
   const now = new Date();
-  const end = new Date(deadline);
+  const end = deadlineEnd(deadline);
+  if (!end) return 0;
   if (end <= now) return remaining;
   const months = Math.max(1, ((end.getFullYear() - now.getFullYear()) * 12) + (end.getMonth() - now.getMonth()));
   return Math.ceil(remaining / months);
@@ -357,13 +379,13 @@ export function goalStatus(calc, goal, forecast = null) {
   if (calc.noTarget) {
     return { kind:"active", icon:"⚙️", label:"Set a target", detail:"Enter a target to track progress" };
   }
-  const deadlinePassed = goal.deadline && new Date(goal.deadline) <= new Date();
+  const deadlinePassed = isDeadlinePassed(goal.deadline);
   if (isMovingAway(forecast) && !deadlinePassed) {
     return { kind:"warning", icon:"↘", label:"Moving away", detail:"The balance has gone the wrong way recently" };
   }
 
   const pct = Math.round(calc.progress || 0);
-  const hasDeadline = !!goal.deadline;
+  const hasDeadline = !!deadlineEnd(goal.deadline);
   const need = calc.monthlyNeeded;
 
   if (!hasDeadline) {
@@ -373,10 +395,12 @@ export function goalStatus(calc, goal, forecast = null) {
   }
 
   const now = new Date();
-  const deadline = new Date(goal.deadline);
+  const deadline = deadlineDate(goal.deadline);
+  // Calendar months after this one. 0 = the deadline falls this month, which
+  // is still open until the end of the deadline day.
   const monthsLeft = Math.max(0, (deadline.getFullYear()-now.getFullYear())*12+(deadline.getMonth()-now.getMonth()));
 
-  if (monthsLeft <= 0) {
+  if (deadlinePassed) {
     return pct >= 100
       ? { kind:"complete", icon:"🎉", label:"Complete!", detail:"Deadline reached" }
       : { kind:"warning", icon:"⚠️", label:"Deadline passed", detail:`${pct}% complete at deadline` };
@@ -394,7 +418,7 @@ export function goalStatus(calc, goal, forecast = null) {
     return { kind:"warning", icon:"⚠️", label:"Behind pace", detail:`Need ${money(need)}/mo, tracking lower` };
   }
 
-  return { kind:"active", icon:"⏳", label:"Tracking", detail:`${money(need)}/mo needed · ${monthsLeft}mo left` };
+  return { kind:"active", icon:"⏳", label:"Tracking", detail:`${money(need)}/mo needed · ${monthsLeft > 0 ? `${monthsLeft}mo left` : "due this month"}` };
 }
 
 export function goalTypeLabel(type) {
